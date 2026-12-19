@@ -2,6 +2,8 @@
 
 [Spring Boot + Angular](https://finledger-sb24.onrender.com) · [Browser-only preview](https://finledger-sb24.vercel.app)
 
+![Payment reconciliation with settlement differences and status filters](docs/workspace.png)
+
 ## Payment reconciliation with double-entry transfers
 
 Create a payment, then open the ledger to inspect both postings. The opening balance is INR 10,000,000. The six example payments are historical fixtures, excluded from opening balances. Open TX-1086 and compare 24,000 against 24,500 to flag a discrepancy.

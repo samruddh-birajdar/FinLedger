@@ -1,33 +1,388 @@
-<header><nav><b><i>F</i> FinLedger</b><span>{{preview?'Browser preview':'Spring Boot'}} · Synthetic data</span></nav></header>
-<main>
-<small>OPERATIONS &nbsp; / &nbsp; WORKSPACE</small>
-<section><h1>Payment reconciliation</h1><button (click)="open()">＋ New payment</button></section>
-<div class="stats">
-@for(s of statuses.slice(1);track s){
-<button [class.active]="filter===s" (click)="filter=filter===s?'All':s"><span>{{s}}</span><strong>{{count(s)}}</strong><em>{{count(s)}} of {{rows.length}} records</em><div><div [style.width.%]="100*count(s)/(rows.length||1)"></div></div></button>
-}
-</div>
-@if(!preview && statement;as s){
-<details><summary>Operating ₹{{s.operating|number}} &nbsp; · &nbsp; Settlement ₹{{s.settlement|number}} &nbsp; · &nbsp; Ledger & CSV import</summary>
-<p>New payments move whole rupees between these accounts. Sample rows predate the opening balance.</p>
-@for(line of s.postings;track $index){<div>{{line.reference}} · {{line.account}} · {{line.delta|number}} INR</div>}
-<label>Settlement CSV · reference,amount · up to 2 KB<input type="file" accept=".csv" #csv (change)="importFile(csv)" [disabled]="busy"></label>
-</details>}
-<article>
-<section><input type="search" placeholder="Search by reference or counterparty" [(ngModel)]="query" aria-label="Search">
-<select aria-label="Status" [(ngModel)]="filter">@for(s of statuses;track s){<option>{{s}}</option>}</select><button class="light" (click)="export()">↓ CSV</button></section>
-<div class="scroll"><table><thead><tr><th>Reference</th><th>Counterparty</th><th>Amount</th><th>Status</th><th></th></tr></thead>
-<tbody>@for(r of shown;track r.id){
-<tr (click)="open(r)"><td>{{r.id}}</td><td>{{r.title}}</td><td>₹{{r.amount|number}}</td><td><span [class]="r.status">{{r.status}}</span></td><td><button class="light" [attr.aria-label]="'Open '+r.id">↗</button></td></tr>
-}@empty{<tr><td colspan="5">No matching records</td></tr>}</tbody></table></div>
-<footer>{{shown.length}} of {{rows.length}} records · INR</footer></article>
-@if(!creating&&!current){<p role="status">{{message}}</p>}
-@if(creating||current){
-<aside><form (ngSubmit)="save()">
-<section><h2>{{current?.id||'New payment'}}</h2><button class="light" type="button" (click)="close()" [disabled]="busy">Close</button></section>
-@if(current;as row){<h3>{{row.title}} · ₹{{row.amount|number}}</h3><p>{{row.status}} · {{row.note||'No updates yet'}}</p>}
-@if(creating){<label>Counterparty<input name="title" maxlength="60" [(ngModel)]="title"></label>}
-<label>{{creating?"Amount":"Settlement amount"}} in whole rupees<input type="number" name="amount" [(ngModel)]="amount"></label><button [disabled]="busy">{{creating?'Create payment':'Compare settlement'}}</button>
-<p role="alert">{{message}}</p>
-</form></aside>}
+<header>
+  <nav class="wrap">
+    <button class="brand" (click)="setTab(0)"><img src="mark.svg" alt="" />FinLedger</button>
+    <div class="navlinks">
+      <button [class.selected]="tab === 0" (click)="setTab(0)">
+        <svg aria-hidden="true"><use href="icons.svg#arrow-left-right" /></svg> Reconciliation
+      </button>
+      <button [class.selected]="tab === 1" (click)="setTab(1)">
+        <svg aria-hidden="true"><use href="icons.svg#book-open" /></svg> Ledger
+      </button>
+      <button [class.selected]="tab === 2" (click)="setTab(2)">
+        <svg aria-hidden="true"><use href="icons.svg#chart-no-axes-column" /></svg> Reports
+      </button>
+    </div>
+    <div class="tools">
+      <span class="env">Sandbox</span
+      ><button aria-label="Help" title="Help" (click)="show('help')">
+        <svg aria-hidden="true"><use href="icons.svg#circle-help" /></svg>
+      </button>
+      <button class="user" (click)="show('help')" aria-label="Workspace information"><b>OP</b></button>
+    </div>
+  </nav>
+</header>
+<main class="wrap">
+  <section class="head">
+    <div>
+      <h1>
+        {{ tab === 0 ? 'Payment reconciliation' : tab === 1 ? 'Account ledger' : 'Settlement report' }}
+      </h1>
+      <p>
+        {{
+          tab === 0
+            ? 'Compare payment records against reported settlements.'
+            : tab === 1
+              ? 'Double-entry postings for new payments in this workspace.'
+              : 'Current workspace totals by status, in Indian rupees.'
+        }}
+      </p>
+    </div>
+    <div class="actions">
+      @if (tab === 2) {
+        <button class="primary" (click)="reset(); export()" [disabled]="!rows.length">
+          <svg aria-hidden="true"><use href="icons.svg#download" /></svg> Export all
+        </button>
+      } @else {
+        <button class="outline" (click)="show('import')" [disabled]="!rows.length">
+          <svg aria-hidden="true"><use href="icons.svg#upload" /></svg> Import CSV
+        </button>
+        <button class="primary" [disabled]="loading || !rows.length" (click)="open()">
+          <svg aria-hidden="true"><use href="icons.svg#plus" /></svg> New payment
+        </button>
+      }
+    </div>
+  </section>
+  @if (!panel && message) {
+    <div class="notice" role="status">
+      <svg aria-hidden="true"><use href="icons.svg#circle-check" /></svg> {{ message
+      }}<button (click)="message = ''" aria-label="Dismiss">
+        <svg aria-hidden="true"><use href="icons.svg#x" /></svg>
+      </button>
+    </div>
+  }
+  @if (!panel && issue) {
+    <div class="notice error" role="alert">{{ issue }}<button (click)="load()">Retry</button></div>
+  }
+  @if (loading) {
+    <div class="loading" role="status">
+      <svg aria-hidden="true"><use href="icons.svg#rotate-cw" /></svg> Loading workspace…
+    </div>
+  } @else if (tab === 2) {
+    <article class="report">
+      <h2>Payment volume</h2>
+      <strong>{{ money(sum('All')) }}</strong>
+      @for (s of statuses.slice(1); track s) {
+        <button (click)="setTab(0); choose(s)">
+          <div>
+            <span class="pill" [class]="s">{{ s }}</span
+            ><b>{{ subset(s).length }} payments</b><b>{{ money(sum(s)) }}</b
+            ><svg aria-hidden="true"><use href="icons.svg#chevron-right" /></svg>
+          </div>
+          <div class="track">
+            <div [class]="s" [style.width.%]="(sum(s) * 100) / (sum('All') || 1)"></div>
+          </div>
+        </button>
+      }
+    </article>
+  } @else if (tab === 1) {
+    @if (statement; as st) {
+      <div class="balances">
+        <div class="hero">
+          <span
+            ><svg aria-hidden="true"><use href="icons.svg#wallet" /></svg> Operating account</span
+          ><strong>{{ money(st.operating) }}</strong
+          ><small>Available balance</small>
+        </div>
+        <div>
+          <span
+            ><svg aria-hidden="true"><use href="icons.svg#landmark" /></svg> Settlement account</span
+          ><strong>{{ money(st.settlement) }}</strong
+          ><small>Received from operating account</small>
+        </div>
+      </div>
+      <article>
+        <div class="bar">
+          <h2>Journal entries</h2>
+          <small>Opening balance · ₹1,00,00,000</small>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Reference</th>
+              <th>Account</th>
+              <th class="num">Movement</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (line of st.postings.slice().reverse(); track $index) {
+              <tr>
+                <td class="mono">{{ line.reference }}</td>
+                <td class="cap">{{ line.account }}</td>
+                <td class="num" [class.negative]="line.delta < 0">
+                  {{ line.delta < 0 ? '−' : '+' }}{{ money(line.delta < 0 ? -line.delta : line.delta) }}
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="3" class="empty">
+                  Create a payment to see its debit and credit here. Sample records predate this ledger.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </article>
+    }
+  } @else {
+    @if (tab === 0) {
+      <div class="stats">
+        <button class="hero" (click)="reset()" aria-label="Show all records">
+          <span
+            ><svg aria-hidden="true"><use href="icons.svg#wallet" /></svg> Total payment value</span
+          >
+          <strong>{{ money(sum('All')) }}</strong><small>{{ rows.length }} payments in total</small>
+        </button>
+        @for (s of statuses.slice(1); track s; let i = $index) {
+          <button [class.active]="filter === s" [attr.aria-pressed]="filter === s" (click)="choose(s)">
+            <span
+              ><i [class]="s">
+                @if (i === 0) {
+                  <svg aria-hidden="true"><use href="icons.svg#clock-3" /></svg>
+                } @else if (i === 1) {
+                  <svg aria-hidden="true"><use href="icons.svg#circle-alert" /></svg>
+                } @else {
+                  <svg aria-hidden="true"><use href="icons.svg#circle-check" /></svg>
+                }</i
+              >{{ s }}</span
+            >
+            <strong>{{ subset(s).length }}</strong><small>{{ money(sum(s)) }}</small>
+            <div class="track"><div [class]="s" [style.width.%]="percent(s)"></div></div>
+          </button>
+        }
+      </div>
+    }
+    <article>
+      <div class="bar">
+        <h2>
+          Payments <span class="badge">{{ shown.length }}</span>
+        </h2>
+
+        <div class="filters">
+          <div class="search">
+            <svg aria-hidden="true"><use href="icons.svg#search" /></svg
+            ><input
+              #search
+              type="search"
+              aria-label="Search"
+              placeholder="Search counterparty or ID"
+              [(ngModel)]="query"
+              (ngModelChange)="page = 0"
+            /><kbd>/</kbd>
+          </div>
+          @if (tab === 0) {
+            <div class="select">
+              <svg aria-hidden="true"><use href="icons.svg#list-filter" /></svg
+              ><select aria-label="Status" [(ngModel)]="filter" (ngModelChange)="page = 0">
+                @for (s of statuses; track s) {
+                  <option [value]="s">{{ s === 'All' ? 'All statuses' : s }}</option>
+                }</select
+              ><svg aria-hidden="true"><use href="icons.svg#chevron-down" /></svg>
+            </div>
+          }
+          <button class="outline" (click)="export()" [disabled]="!shown.length">
+            <svg aria-hidden="true"><use href="icons.svg#download" /></svg> Export
+          </button>
+        </div>
+      </div>
+
+      <table class="records">
+        <thead>
+          <tr>
+            @for (
+              col of [
+                ['title', 'Counterparty'],
+                ['id', 'Payment ID'],
+                ['amount', 'Amount'],
+              ];
+              track col[0]
+            ) {
+              <th
+                [class.num]="col[0] === 'amount'"
+                [attr.aria-sort]="
+                  sortKey === col[0] ? (direction === 1 ? 'ascending' : 'descending') : 'none'
+                "
+              >
+                <button (click)="order(col[0])">
+                  {{ col[1] }}
+                  @if (sortKey !== col[0]) {
+                    <svg aria-hidden="true"><use href="icons.svg#chevrons-up-down" /></svg>
+                  } @else if (direction === 1) {
+                    <svg aria-hidden="true"><use href="icons.svg#arrow-up" /></svg>
+                  } @else {
+                    <svg aria-hidden="true"><use href="icons.svg#arrow-down" /></svg>
+                  }
+                </button>
+              </th>
+            }
+            <th class="num extra">Settled</th>
+            <th class="num extra">Difference</th>
+            <th class="status">Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of visible; track r.id) {
+            <tr (click)="open(r)">
+              <td>
+                <button class="entity" [attr.aria-label]="'Open ' + r.id">
+                  <i [attr.data-tone]="+r.id.slice(-1) % 6">{{ initials(r.title) }}</i>
+                  <span
+                    >{{ r.title }}<small>{{ r.id }}</small></span
+                  >
+                </button>
+              </td>
+              <td class="mono">{{ r.id }}</td>
+              <td class="num total">{{ money(r.amount) }}</td>
+              <td class="num extra">{{ r.status === 'Pending' ? '—' : money(settled(r)) }}</td>
+              <td class="num extra" [class.negative]="r.status === 'Mismatch'">
+                {{ r.status === 'Pending' ? '—' : variance(r) }}
+              </td>
+              <td class="status">
+                <span class="pill" [class]="r.status">{{ r.status }}</span>
+              </td>
+              <td class="go">
+                <svg aria-hidden="true"><use href="icons.svg#chevron-right" /></svg>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="empty">
+                No matching payments. <button (click)="reset(); tab = 0">Show all</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <footer>
+        <span>{{ shown.length ? page * size + 1 : 0 }}–{{ end }} of {{ shown.length }} payments</span>
+        <div>
+          <button aria-label="Previous page" [disabled]="page === 0" (click)="page = page - 1">
+            <svg aria-hidden="true"><use href="icons.svg#chevron-left" /></svg></button
+          >{{ page + 1
+          }}<button aria-label="Next page" [disabled]="end >= shown.length" (click)="page = page + 1">
+            <svg aria-hidden="true"><use href="icons.svg#chevron-right" /></svg>
+          </button>
+        </div>
+      </footer>
+    </article>
+  }
+  <div class="footnote">
+    <svg aria-hidden="true"><use href="icons.svg#shield-check" /></svg> Synthetic data ·
+    {{ preview ? 'Browser preview' : 'Spring Boot sandbox' }} <span>INR · Indian rupee</span>
+  </div>
 </main>
+<dialog #drawer (cancel)="$event.preventDefault(); close()" aria-labelledby="drawerTitle">
+  @if (panel) {
+    <div class="drawerHead">
+      <h2 id="drawerTitle">
+        {{
+          panel === 'record'
+            ? current?.id || 'New payment'
+            : panel === 'access'
+              ? 'Case access'
+              : panel === 'import'
+                ? 'Import settlements'
+                : 'Workspace guide'
+        }}
+      </h2>
+      <button aria-label="Close" [disabled]="busy || loading" (click)="close()">
+        <svg aria-hidden="true"><use href="icons.svg#x" /></svg>
+      </button>
+    </div>
+    @if (panel === 'help') {
+      <h3>Payment reconciliation</h3>
+      <p>
+        Select a payment to compare its recorded amount with a settlement. A mismatch shows the difference.
+        Open the ledger to see the paired entries for new payments.
+      </p>
+      <p>
+        Use synthetic data only.
+        {{ preview ? 'Changes stay in this browser tab.' : 'Data resets when this demo session ends.' }}
+      </p>
+      <a href="https://github.com/samruddh-birajdar/FinLedger" target="_blank" rel="noopener"
+        >View source code <svg aria-hidden="true"><use href="icons.svg#arrow-right" /></svg
+      ></a>
+    }
+    @if (panel === 'import') {
+      <p>
+        Use a CSV with the header below and one payment per line. Enter positive amounts in whole rupees.
+        Maximum file size is 2,000 bytes.
+      </p>
+      <pre>
+reference,amount
+TX-1086,24500
+TX-1085,8400</pre>
+      <label class="file"
+        ><svg aria-hidden="true"><use href="icons.svg#file-up" /></svg> Choose CSV to import<input
+          type="file"
+          accept=".csv"
+          #csv
+          (change)="importFile(csv)"
+          [disabled]="busy"
+      /></label>
+      @if (busy) {
+        <p>Importing settlements…</p>
+      }
+    }
+    @if (panel === 'record') {
+      @if (current; as row) {
+        <div class="detail">
+          <span class="pill" [class]="row.status">{{ row.status }}</span>
+          <h3>{{ row.title }}</h3>
+          <strong>{{ money(row.amount) }}</strong>
+          @if (row.status !== 'Pending') {
+            <p>Reported {{ money(settled(row)) }} · Difference {{ variance(row) }}</p>
+          }
+        </div>
+      }
+      <form (ngSubmit)="save()">
+        @if (creating) {
+          <label
+            >Counterparty<input
+              name="title"
+              maxlength="60"
+              required
+              [(ngModel)]="title"
+              placeholder="Company name"
+          /></label>
+        }
+        <label
+          >{{ creating ? 'Payment amount' : 'Settlement amount' }} (INR)<input
+            type="number"
+            name="amount"
+            min="1"
+            max="10000000"
+            placeholder="Whole rupees"
+            [(ngModel)]="amount"
+        /></label>
+        @if (current && amount) {
+          <p>
+            {{
+              amount === current.amount
+                ? 'Amounts match'
+                : 'Difference of ' +
+                  money(amount > current.amount ? amount - current.amount : current.amount - amount)
+            }}
+          </p>
+        }
+        <button class="primary" [disabled]="busy">
+          {{ creating ? 'Create payment' : 'Compare settlement' }}
+          <svg aria-hidden="true"><use href="icons.svg#arrow-right" /></svg>
+        </button>
+      </form>
+    }
+    @if (issue) {
+      <div class="notice error" role="alert">{{ issue }}</div>
+    }
+  }
+</dialog>
