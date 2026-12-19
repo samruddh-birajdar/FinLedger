@@ -15,13 +15,31 @@ class App {
   creating=false; title=''; note=''; amount:number|null=null;
   statuses=['All','Pending','Mismatch','Matched'];
   constructor(){ if(!this.preview) this.load(); }
+  statement?:{operating:number;settlement:number;postings:{reference:string;account:string;delta:number}[]};
+  async importFile(input:HTMLInputElement){
+    const file=input.files?.[0];if(!file)return;
+    input.value='';
+    if(file.size>2000){this.message='Maximum file size is 2,000 bytes.';return;}
+    this.busy=true;
+    try{
+      const result=await fetch('/api/settlements',{method:'POST',headers:{'Content-Type':'text/csv'},body:file});
+      if(!result.ok)throw Error();
+      const run=await result.json();
+      this.message='Settlement import: '+run.status+' · '+(run.written||0)+' rows written';
+      await this.load();
+    }catch{this.message='Check the CSV format and try again.';}
+    finally{this.busy=false;}
+  }
   async load(){
     try {this.rows=await this.api();} catch {this.message='Cannot connect to Spring Boot. Refresh to retry.';}
   }
   async api(command?:object):Promise<Row[]>{
     const response=await fetch('/api',command?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)}:{});
     if(!response.ok) throw Error();
-    return response.json();
+    const records=await response.json();
+    const summary=await fetch('/api/ledger');
+    if(summary.ok)this.statement=await summary.json();
+    return records;
   }
   count(status:string){return this.rows.filter(r=>r.status===status).length}
   get shown(){return this.rows.filter(r=>(this.filter==='All'||r.status===this.filter)&&

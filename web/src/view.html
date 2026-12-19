@@ -7,6 +7,12 @@
 <button [class.active]="filter===s" (click)="filter=filter===s?'All':s"><span>{{s}}</span><strong>{{count(s)}}</strong><em>{{count(s)}} of {{rows.length}} records</em><div><div [style.width.%]="100*count(s)/(rows.length||1)"></div></div></button>
 }
 </div>
+@if(!preview && statement;as s){
+<details><summary>Operating ₹{{s.operating|number}} &nbsp; · &nbsp; Settlement ₹{{s.settlement|number}} &nbsp; · &nbsp; Ledger & CSV import</summary>
+<p>New payments move whole rupees between these accounts. Sample rows predate the opening balance.</p>
+@for(line of s.postings;track $index){<div>{{line.reference}} · {{line.account}} · {{line.delta|number}} INR</div>}
+<label>Settlement CSV · reference,amount · up to 2 KB<input type="file" accept=".csv" #csv (change)="importFile(csv)" [disabled]="busy"></label>
+</details>}
 <article>
 <section><input type="search" placeholder="Search by reference or counterparty" [(ngModel)]="query" aria-label="Search">
 <select aria-label="Status" [(ngModel)]="filter">@for(s of statuses;track s){<option>{{s}}</option>}</select><button class="light" (click)="export()">↓ CSV</button></section>
