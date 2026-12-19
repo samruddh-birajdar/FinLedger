@@ -1,6 +1,6 @@
 # FinLedger
 
-[Spring Boot + Angular](https://finledger-sb24.onrender.com) · [Browser-only preview](https://finledger-sb24.vercel.app)
+[Spring Boot + Angular](https://finledger-sb24.onrender.com) · [Live application](https://finledger-sb24.vercel.app)
 
 ![Payment reconciliation with settlement differences and status filters](docs/workspace.png)
 
@@ -38,7 +38,7 @@ mvn -Dtest=DeskTest,PostgresIT test
 k6 run load.js
 ```
 
-The public Render instance and default Docker image use embedded H2, reset on restart and support at most 200 records per workspace. The Vercel preview uses browser storage and does not exercise backend controls. Use only synthetic data. For PostgreSQL set DB_URL (JDBC), DB_USER and DB_PASSWORD, or use the local Compose file below. Integration tests require Docker. k6 targets the local sandbox only.
+The public Render instance and default Docker image use embedded H2, reset on restart and support at most 200 records per workspace. Vercel serves Angular and forwards API requests to this Render service through same-origin rewrites. Allow about a minute for the first request after inactivity. The browser-only mode is limited to local previews. Use only synthetic data. For PostgreSQL set DB_URL (JDBC), DB_USER and DB_PASSWORD, or use the local Compose file below. Integration tests require Docker. k6 targets the local sandbox only.
 
 ```sh
 export DB_PASSWORD="$(openssl rand -hex 24)"
@@ -50,3 +50,7 @@ Keep the same password when reusing the database volume. For production, replace
 ## Local test run
 
 See [k6 output](benchmarks/k6.txt). Ten virtual users against a loopback Spring Boot server with PostgreSQL 15. Synthetic, short functional load test. No external dependencies in the request path beyond PostgreSQL. These numbers do not predict hosted capacity.
+
+## Vercel deployment
+
+Deploy the web directory using web/vercel.json. It includes the build command and routing rules. If deploying the compiled dist/desk/browser directory directly, copy only the rewrites and headers into its vercel.json. Keep the Render destination fixed to your own service.

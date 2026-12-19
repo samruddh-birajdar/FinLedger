@@ -1,1 +1,35 @@
-{"buildCommand":"npm run build","outputDirectory":"dist/desk/browser","framework":null}
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist/desk/browser",
+  "framework": null,
+  "rewrites": [
+    {
+      "source": "/api",
+      "destination": "https://finledger-sb24.onrender.com/api"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://finledger-sb24.onrender.com/api/:path*"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/api",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    },
+    {
+      "source": "/api/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    }
+  ]
+}
