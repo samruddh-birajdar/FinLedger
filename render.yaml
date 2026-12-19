@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: finledger-sb24
+    runtime: docker
+    plan: free
+    healthCheckPath: /
