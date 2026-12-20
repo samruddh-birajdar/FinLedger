@@ -9,8 +9,9 @@ type Row = (typeof seed)[number];
 @Component({ selector: 'app-root', imports: [FormsModule], templateUrl: './view.html' })
 class App {
   preview =
-    location.protocol === 'file:' || (location.hostname === 'localhost' && location.port === '4201');
-  rows: Row[] = this.preview ? JSON.parse(sessionStorage.getItem('rows') || 'null') || seed : [];
+    location.search === '?demo=local' || location.protocol === 'file:' || (location.hostname === 'localhost' && location.port === '4201');
+  connected = this.preview;
+  rows: Row[] = this.preview ? JSON.parse(sessionStorage.getItem('rows') || 'null') || seed : seed;
   filter = 'All';
   query = '';
   message = '';
@@ -118,13 +119,13 @@ class App {
   waking = false;
   // Only retry initial workspace reads. Never automatically replay a write.
   private async initialRows() {
-    const deadline = Date.now() + 100_000;
+    const deadline = Date.now() + 150_000;
     for (;;) {
       try {
         return await this.api();
       } catch (error) {
-        if (this.rows.length || this.panel || Date.now() >= deadline ||
-            (error instanceof Response && error.status < 500)) throw error;
+        if (this.connected || Date.now() >= deadline ||
+            (error instanceof Response && error.status < 500 && ![408,429].includes(error.status))) throw error;
         this.waking = true;
         await new Promise(resolve => setTimeout(resolve, 4000));
       }
@@ -135,7 +136,10 @@ class App {
     this.loading = true;
     this.issue = '';
     try {
-      if (!this.preview) this.rows = await this.initialRows();
+      if (!this.preview) {
+        this.rows = await this.initialRows();
+        this.connected = true;
+      }
       this.page = 0;
     } catch {
       this.issue = 'Could not load payments. Retry when the service is ready.';
@@ -254,16 +258,17 @@ class App {
       '/api',
       command
         ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) }
-        : {},
+        : { signal: AbortSignal.timeout(45000) },
     );
     if (!response.ok) throw response;
     const records = await response.json();
-    const summary = await fetch('/api/ledger');
+    const summary = await fetch('/api/ledger', {signal: AbortSignal.timeout(45000)});
     if (!summary.ok) throw summary;
     this.statement = await summary.json();
     return records;
   }
   open(r?: Row) {
+    if (!this.connected || this.loading) return;
     this.show('record');
     this.current = r;
     this.creating = !r;
@@ -273,7 +278,7 @@ class App {
     this.message = '';
   }
   async save() {
-    if (this.busy) return;
+    if (this.busy || !this.connected) return;
     this.issue = '';
     const r = this.current;
     const amount = this.amount || 0;
