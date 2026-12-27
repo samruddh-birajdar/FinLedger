@@ -1010,3 +1010,164 @@ dialog .file {
 .startup a { margin-left:auto; color:inherit; text-decoration:underline; }
 .records .entity:disabled,.board .ticket:disabled { opacity:1; }
 .records tr:has(.entity:disabled) {cursor:default}
+
+/* ---------------------------------------------------------------------------
+   Additions for the multi-page app (routing, forms, admin screens).
+   They reuse the original tokens: --ink, --muted, --border, --accent, --wash, --bg
+   and the --tone / --pale / --text status variables.
+   --------------------------------------------------------------------------- */
+
+/* Navigation links are now router links (<a>) rather than buttons */
+.navlinks a {
+  height: 100%;
+  position: relative;
+  color: var(--muted);
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+}
+.navlinks a:hover,
+.navlinks a.selected { color: var(--accent); }
+.navlinks a.selected:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--accent);
+  height: 3px;
+  border-radius: 2px;
+}
+.tools a { color: inherit; text-decoration: none; }
+a.primary, a.outline { text-decoration: none; color: inherit; }
+a.primary { color: white; }
+p a, li a, .event a, td a.mono, small a, .switch a { display: inline; color: var(--accent); }
+.back { display: inline-flex; gap: 4px; color: var(--muted); text-decoration: none; margin-bottom: 8px; justify-content: flex-start; }
+
+/* Stat tiles can be links or plain boxes, not only buttons */
+.stats .tile {
+  display: block;
+  text-align: left;
+  padding: 20px 22px;
+  position: relative;
+  overflow: hidden;
+  background: white;
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 4px #15233804;
+  border-radius: 14px;
+  color: inherit;
+  text-decoration: none;
+}
+a.tile:hover { border-color: var(--accent); }
+.stats .tile.hero { border: 0; }
+
+/* Forms outside the drawer look like the drawer's forms */
+form label { display: block; font-size: 13px; font-weight: 570; margin: 18px 0 6px; }
+form input, form textarea, form select {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px;
+  font-size: 14px;
+  background: white;
+  border: 1px solid #d6dee7;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px #15233808;
+}
+form input:disabled { background: var(--bg); color: var(--muted); }
+form input.ng-invalid.ng-touched, form textarea.ng-invalid.ng-touched { border-color: #e2848c; }
+.fieldError { color: #b42d3e; display: block; }
+.primary.wide, .outline.wide { width: 100%; margin-top: 18px; min-height: 44px; }
+.panel form .primary { margin-top: 18px; }
+.small { min-height: 30px !important; padding: 0 10px !important; font-size: 12px; }
+.danger { color: #b42d3e; border-color: #f1b8bd; }
+.link { color: var(--accent); }
+
+/* Sign-in and registration */
+.auth { display: grid; place-items: center; min-height: calc(100dvh - 200px); padding: 30px 0; }
+.card { width: min(430px, 100%); padding: 34px; }
+.card h1 { font-size: 26px; margin-top: 14px; }
+.authMark { width: 40px; }
+.switch { text-align: center; margin-top: 18px; }
+
+/* Secondary filter row (dates and amounts) */
+.subfilters { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 0 22px 16px; font-size: 13px; color: var(--muted); }
+.subfilters.inline { padding: 0; }
+.subfilters label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 520; }
+.subfilters input { width: auto; margin: 0; padding: 7px 10px; min-height: 36px; border: 1px solid #d6dee7; border-radius: 8px; background: white; }
+.subfilters input[type='number'] { width: 110px; }
+.wideSelect { width: 190px; }
+
+/* Panels and two-column layouts */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.grid2 > article { margin: 0; }
+article + article, .grid2 + article, .stats + article, .notice + article { margin-top: 16px; }
+.panel { padding: 24px; }
+.panel h2 + p, .panel h3 { margin-top: 12px; }
+.panel h3 { font-size: 15px; }
+.big { display: block; font-size: 28px; font-weight: 660; letter-spacing: -1px; margin: 6px 0 14px; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0; font-size: 13px; }
+dt { color: var(--muted); }
+dd { margin: 0; overflow-wrap: anywhere; }
+.ok { color: #087452; display: flex; gap: 8px; align-items: flex-start; }
+.panel .negative { display: flex; gap: 8px; }
+.scroll { max-height: 330px; overflow: auto; }
+.entryStart td { border-top: 2px solid #d6dee7; }
+.rowActions { display: flex; gap: 6px; justify-content: flex-end; align-items: center; height: 60px; flex-wrap: wrap; }
+.pushRight { margin-left: auto; }
+.wrapText { white-space: normal; display: inline-block; max-width: 340px; }
+.steps { padding-left: 18px; line-height: 1.6; color: var(--muted); margin: 12px 0; }
+.steps b { color: var(--ink); }
+.file.chosen { border-style: solid; }
+.bar.flush { padding: 0 0 10px; }
+.reportRow { margin-top: 18px; }
+.reportRow > div:first-child { display: flex; align-items: center; gap: 12px; }
+.reportRow b:last-child { margin-left: auto; }
+.reportRow .track { margin-top: 8px; height: 8px; }
+.report h3 { margin: 28px 0 10px; font-size: 15px; }
+.barcell { width: 30%; }
+.chips { display: flex; flex-wrap: wrap; gap: 14px; padding: 0 22px 16px; align-items: center; font-size: 13px; }
+.chips span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Run counters */
+.counters { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
+.counters > div { background: var(--pale); color: var(--text); border-radius: 12px; padding: 16px; }
+.counters strong { display: block; font-size: 26px; font-weight: 660; }
+.counters small { color: inherit; }
+
+/* Status colours for API values (same palette as the original Pending / Mismatch / Matched / Open) */
+.PROCESSING, .AMOUNT_MISMATCH, .OPEN, .LOCKED, .MISSING_IN_FILE { --tone: #e9a224; --pale: #fff4dd; --text: #965a03; }
+.FAILED, .NOT_FOUND, .INVALID_ROW, .INVALID_STATE, .DISABLED, .DUPLICATE_IN_FILE { --tone: #ec646a; --pale: #ffebed; --text: #b42d3e; }
+.SETTLED, .MATCHED, .RESOLVED, .ACTIVE, .ALREADY_SETTLED { --tone: #12a47b; --pale: #def7ec; --text: #087452; }
+.CANCELLED, .NOT_REQUIRED, .USER, .ADMIN { --tone: #5484eb; --pale: #e8f1ff; --text: #245abb; }
+.ADMIN { --tone: #6351b4; --pale: #eeeaff; --text: #4b3c99; }
+
+@media (max-width: 900px) {
+  .grid2 { grid-template-columns: 1fr; }
+  .counters { grid-template-columns: repeat(3, 1fr); }
+  .navlinks { overflow-x: auto; }
+  .navlinks a { font-size: 13px; white-space: nowrap; }
+  .rowActions { height: auto; padding: 8px 0; }
+}
+@media (max-width: 650px) {
+  .navlinks svg { display: none; }
+  .counters { grid-template-columns: repeat(2, 1fr); }
+  .card { padding: 22px; }
+  .subfilters { padding: 0 15px 14px; }
+  table { display: block; overflow-x: auto; }
+  .records { display: block; }
+}
+
+/* File picker outside the drawer: keep the invisible input inside its label */
+.panel .file {
+  display: flex;
+  position: relative;
+  border: 1px dashed var(--accent);
+  justify-content: center;
+  color: var(--accent);
+  cursor: pointer;
+  margin-top: 14px;
+}
+.panel pre { margin: 12px 0; font-size: 12px; }

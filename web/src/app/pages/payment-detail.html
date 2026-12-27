@@ -1,0 +1,81 @@
+<section class="head">
+  <div>
+    <a class="back" [routerLink]="auth.isAdmin() ? '/admin/payments' : '/payments'"><svg aria-hidden="true"><use href="icons.svg#chevron-left" /></svg> Payments</a>
+    <h1>{{ detail()?.payment?.reference ?? 'Payment' }}</h1>
+    <p>Payment details, ledger postings and reconciliation history.</p>
+  </div>
+  @if (detail()?.payment?.status === 'PROCESSING') {
+    <div class="actions">
+      <button class="outline danger" [disabled]="busy()" (click)="cancel()">
+        <svg aria-hidden="true"><use href="icons.svg#undo-2" /></svg> {{ busy() ? 'Cancelling…' : 'Cancel payment' }}
+      </button>
+    </div>
+  }
+</section>
+
+@if (message()) {
+  <div class="notice" role="status"><svg aria-hidden="true"><use href="icons.svg#circle-check" /></svg> {{ message() }}</div>
+}
+@if (error()) {
+  <div class="notice error" role="alert">{{ error() }}<button (click)="load()">Retry</button></div>
+}
+@if (loading() && !detail()) {
+  <div class="loading" role="status">Loading payment…</div>
+}
+
+@if (detail(); as d) {
+  <div class="grid2">
+    <article class="panel">
+      <app-pill [value]="d.payment.status" />
+      <h3>{{ d.payment.payeeName }}</h3>
+      <strong class="big">{{ d.payment.amount | inr }}</strong>
+      <dl>
+        <dt>Payee account</dt><dd class="mono">{{ d.payment.payeeAccount }}</dd>
+        <dt>Created</dt><dd>{{ d.payment.createdAt | when }}</dd>
+        <dt>Last updated</dt><dd>{{ d.payment.updatedAt | when }}</dd>
+        @if (d.payment.description) { <dt>Description</dt><dd>{{ d.payment.description }}</dd> }
+        @if (d.payment.failureReason) { <dt>Failure reason</dt><dd class="negative">{{ d.payment.failureReason }}</dd> }
+        @if (d.payment.settledAt) {
+          <dt>Settled</dt><dd>{{ d.payment.settledAmount | inr }} on {{ d.payment.settledAt | when }}</dd>
+        }
+        @if (d.ownerEmail) { <dt>Customer</dt><dd>{{ d.ownerEmail }} (#{{ d.payment.userId }})</dd> }
+      </dl>
+    </article>
+    <article class="panel">
+      <h2>Reconciliation</h2>
+      @for (r of d.reconciliation; track $index) {
+        <div class="event">
+          <b>{{ r.outcome | label }}</b> · run
+          @if (auth.isAdmin()) { <a [routerLink]="['/reconciliation', r.runId]">#{{ r.runId }}</a> } @else { #{{ r.runId }} }
+          <p>{{ r.message }}<br /><small>{{ r.createdAt | when }} · review: {{ r.reviewStatus | label }}</small></p>
+        </div>
+      } @empty {
+        <p>
+          {{ d.payment.status === 'PROCESSING' ? 'Not yet in a bank settlement file.' : 'No settlement file has referenced this payment.' }}
+        </p>
+      }
+    </article>
+  </div>
+
+  <article>
+    <div class="bar"><h2>Ledger entries</h2><small>Every entry has equal debits and credits</small></div>
+    <table>
+      <thead><tr><th>Entry</th><th>Account</th><th class="num">Debit</th><th class="num">Credit</th><th class="num extra">Balance after</th></tr></thead>
+      <tbody>
+        @for (e of d.ledgerEntries; track e.id) {
+          @for (l of e.lines; track $index; let first = $first) {
+            <tr [class.entryStart]="first">
+              <td>@if (first) { <b>{{ e.entryType | label }}</b><br /><small>#{{ e.id }} · {{ e.createdAt | when }}</small> }</td>
+              <td><span class="mono">{{ l.accountCode }}</span><br /><small>{{ l.accountName }}</small></td>
+              <td class="num">{{ l.direction === 'DEBIT' ? (l.amount | inr) : '' }}</td>
+              <td class="num">{{ l.direction === 'CREDIT' ? (l.amount | inr) : '' }}</td>
+              <td class="num extra">{{ l.balanceAfter | inr }}</td>
+            </tr>
+          }
+        } @empty {
+          <tr><td colspan="5" class="empty">No ledger entries: this payment failed before any money moved.</td></tr>
+        }
+      </tbody>
+    </table>
+  </article>
+}

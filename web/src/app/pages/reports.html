@@ -1,0 +1,104 @@
+<section class="head">
+  <div>
+    <h1>Reports</h1>
+    <p>{{ auth.isAdmin() ? 'Payments, account balances and reconciliation for a period.' : 'Your payment activity for a period.' }}</p>
+  </div>
+  <div class="filters subfilters inline">
+    <label>From <input type="date" [(ngModel)]="from" (change)="load()" /></label>
+    <label>To <input type="date" [(ngModel)]="to" (change)="load()" /></label>
+  </div>
+</section>
+@if (error()) {
+  <div class="notice error" role="alert">{{ error() }}<button (click)="load()">Retry</button></div>
+}
+@if (loading() && !payments()) {
+  <div class="loading" role="status">Building reports…</div>
+}
+
+@if (payments(); as p) {
+  <article class="report">
+    <div class="bar flush">
+      <h2>Payment report</h2>
+      <a class="outline small" [href]="csv(auth.isAdmin() ? '/api/admin/reports/payments.csv' : '/api/reports/payments.csv')" download
+        ><svg aria-hidden="true"><use href="icons.svg#download" /></svg> CSV</a
+      >
+    </div>
+    <strong>{{ p.totalAmount | inr }}</strong>
+    <small>{{ p.totalCount }} payments created in this period (including failed attempts)</small>
+    @for (s of p.byStatus; track s.status) {
+      <div class="reportRow">
+        <div><app-pill [value]="s.status" /><b>{{ s.count }} payments</b><b>{{ s.amount | inr }}</b></div>
+        <div class="track"><div [class]="s.status" [style.width.%]="share(s.amount)"></div></div>
+      </div>
+    }
+    <h3>Daily volume</h3>
+    <table>
+      <thead><tr><th>Date</th><th class="num">Payments</th><th class="num">Amount</th><th class="extra"></th></tr></thead>
+      <tbody>
+        @for (d of p.daily; track d.date) {
+          <tr>
+            <td>{{ d.date }}</td><td class="num">{{ d.count }}</td><td class="num total">{{ d.amount | inr }}</td>
+            <td class="extra barcell"><div class="track"><div class="SETTLED" [style.width.%]="(d.amount * 100) / maxDaily()"></div></div></td>
+          </tr>
+        } @empty {
+          <tr><td colspan="4" class="empty">No payments in this period.</td></tr>
+        }
+      </tbody>
+    </table>
+  </article>
+}
+
+@if (balances(); as b) {
+  <article>
+    <div class="bar">
+      <h2>Account balances</h2>
+      <a class="outline small" [href]="csv('/api/admin/reports/balances.csv')" download><svg aria-hidden="true"><use href="icons.svg#download" /></svg> CSV</a>
+    </div>
+    <table>
+      <thead><tr><th>Account</th><th class="extra">Type</th><th class="num">Opening</th><th class="num">Debits</th><th class="num">Credits</th><th class="num">Closing</th></tr></thead>
+      <tbody>
+        @for (a of b.accounts; track a.code) {
+          <tr>
+            <td><span class="mono">{{ a.code }}</span><br /><small>{{ a.name }}</small></td>
+            <td class="extra">{{ a.type | label }}</td>
+            <td class="num">{{ a.openingBalance | inr }}</td>
+            <td class="num">{{ a.debits | inr }}</td>
+            <td class="num">{{ a.credits | inr }}</td>
+            <td class="num total">{{ a.closingBalance | inr }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </article>
+}
+
+@if (reconciliation(); as r) {
+  <article>
+    <div class="bar">
+      <h2>Reconciliation <span class="badge">{{ r.runs }} runs</span></h2>
+      <a class="outline small" [href]="csv('/api/admin/reports/reconciliation.csv')" download><svg aria-hidden="true"><use href="icons.svg#download" /></svg> CSV</a>
+    </div>
+    <div class="chips">
+      @for (o of r.outcomes; track o.outcome) {
+        <span><app-pill [value]="o.outcome" /> {{ o.count }}</span>
+      } @empty {
+        <span>No settlement files processed in this period.</span>
+      }
+      <span><b>{{ r.openExceptions }}</b> open exceptions (all time)</span>
+    </div>
+    <table>
+      <thead><tr><th>Run</th><th>File</th><th class="num">Rows</th><th class="num">Matched</th><th class="num">Exceptions</th><th class="extra">Processed</th></tr></thead>
+      <tbody>
+        @for (run of r.runList; track run.id) {
+          <tr>
+            <td>#{{ run.id }}</td><td>{{ run.fileName }}</td><td class="num">{{ run.totalRows }}</td>
+            <td class="num">{{ run.matched }}</td>
+            <td class="num">{{ run.mismatched + run.notFound + run.duplicates + run.invalid + run.invalidState + run.missingInFile }}</td>
+            <td class="extra">{{ run.createdAt | when }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <div class="bar"><small>Full journal for the period</small><a class="outline small" [href]="csv('/api/admin/reports/journal.csv')" download>Journal CSV</a></div>
+  </article>
+}

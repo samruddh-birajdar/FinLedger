@@ -1,0 +1,30 @@
+<section class="head">
+  <div>
+    <h1>Profile</h1>
+    <p>{{ auth.user()?.email }} · {{ auth.user()?.role | label }} · member since {{ auth.user()?.createdAt | when }}</p>
+  </div>
+</section>
+<div class="grid2">
+  <article class="panel">
+    <h2>Personal details</h2>
+    <form #f="ngForm" (ngSubmit)="f.valid && saveName()">
+      <label>Full name<input name="fullName" required minlength="2" maxlength="100" [(ngModel)]="fullName" /></label>
+      <label>Email<input [value]="auth.user()?.email" disabled /></label>
+      @if (nameMessage()) { <div class="notice" role="status">{{ nameMessage() }}</div> }
+      @if (nameError()) { <div class="notice error" role="alert">{{ nameError() }}</div> }
+      <button class="primary" [disabled]="nameBusy() || f.invalid">Save</button>
+    </form>
+  </article>
+  <article class="panel">
+    <h2>Change password</h2>
+    <form #g="ngForm" (ngSubmit)="g.valid && changePassword()">
+      <label>Current password<input type="password" name="current" autocomplete="current-password" required [(ngModel)]="current" /></label>
+      <label>New password<input type="password" name="next" autocomplete="new-password" required [pattern]="passwordPattern" [(ngModel)]="next" /></label>
+      <small>8–72 characters with at least one letter and one digit.</small>
+      <label>Confirm new password<input type="password" name="confirm" autocomplete="new-password" required [(ngModel)]="confirm" /></label>
+      @if (pwMessage()) { <div class="notice" role="status">{{ pwMessage() }}</div> }
+      @if (pwError()) { <div class="notice error" role="alert">{{ pwError() }}</div> }
+      <button class="primary" [disabled]="pwBusy() || g.invalid">Change password</button>
+    </form>
+  </article>
+</div>

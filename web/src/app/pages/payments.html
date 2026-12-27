@@ -1,0 +1,126 @@
+<section class="head">
+  <div>
+    <h1>{{ admin() ? 'All payments' : 'Payments' }}</h1>
+    <p>
+      {{ admin() ? 'Monitor every customer payment and its settlement status.' : 'Create payments and track them until the bank settles them.' }}
+    </p>
+  </div>
+  <div class="actions">
+    <a class="outline" [href]="exportUrl()" download><svg aria-hidden="true"><use href="icons.svg#download" /></svg> Export CSV</a>
+    @if (!admin()) {
+      <button class="primary" (click)="openNew()"><svg aria-hidden="true"><use href="icons.svg#plus" /></svg> New payment</button>
+    }
+  </div>
+</section>
+
+@if (message()) {
+  <div class="notice" role="status">
+    <svg aria-hidden="true"><use href="icons.svg#circle-check" /></svg> {{ message() }}
+    <button (click)="message.set('')" aria-label="Dismiss"><svg aria-hidden="true"><use href="icons.svg#x" /></svg></button>
+  </div>
+}
+@if (error()) {
+  <div class="notice error" role="alert">{{ error() }}<button (click)="load()">Retry</button></div>
+}
+
+<article>
+  <div class="bar">
+    <h2>Payments <span class="badge">{{ result()?.totalElements ?? 0 }}</span></h2>
+    <div class="filters">
+      <div class="search">
+        <svg aria-hidden="true"><use href="icons.svg#search" /></svg
+        ><input type="search" aria-label="Search" placeholder="Reference, payee or account" [(ngModel)]="q" (ngModelChange)="searchChanged()" />
+      </div>
+      <div class="select">
+        <svg aria-hidden="true"><use href="icons.svg#list-filter" /></svg
+        ><select aria-label="Status" [(ngModel)]="status" (ngModelChange)="filtersChanged()">
+          <option value="">All statuses</option>
+          @for (s of statuses; track s) {
+            <option [value]="s">{{ s.charAt(0) + s.slice(1).toLowerCase() }}</option>
+          }</select
+        ><svg aria-hidden="true"><use href="icons.svg#chevron-down" /></svg>
+      </div>
+    </div>
+  </div>
+  <div class="filters subfilters">
+    <label>From <input type="date" [(ngModel)]="from" (change)="filtersChanged()" /></label>
+    <label>To <input type="date" [(ngModel)]="to" (change)="filtersChanged()" /></label>
+    <label>Min ₹ <input type="number" min="0" step="0.01" [(ngModel)]="minAmount" (change)="filtersChanged()" /></label>
+    <label>Max ₹ <input type="number" min="0" step="0.01" [(ngModel)]="maxAmount" (change)="filtersChanged()" /></label>
+    <button class="link" (click)="clearFilters()">Clear filters</button>
+  </div>
+
+  <table class="records">
+    <thead>
+      <tr>
+        <th [attr.aria-sort]="ariaSort('payeeName')"><button (click)="order('payeeName')">Payee <svg aria-hidden="true"><use href="icons.svg#chevrons-up-down" /></svg></button></th>
+        <th [attr.aria-sort]="ariaSort('reference')"><button (click)="order('reference')">Reference <svg aria-hidden="true"><use href="icons.svg#chevrons-up-down" /></svg></button></th>
+        @if (admin()) { <th class="extra">User</th> }
+        <th class="num" [attr.aria-sort]="ariaSort('amount')"><button (click)="order('amount')">Amount <svg aria-hidden="true"><use href="icons.svg#chevrons-up-down" /></svg></button></th>
+        <th class="extra" [attr.aria-sort]="ariaSort('createdAt')"><button (click)="order('createdAt')">Created <svg aria-hidden="true"><use href="icons.svg#chevrons-up-down" /></svg></button></th>
+        <th class="status">Status</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (p of result()?.content ?? []; track p.id) {
+        <tr (click)="open(p)">
+          <td>
+            <a class="entity" [routerLink]="['/payments', p.id]" (click)="$event.stopPropagation()">
+              <span>{{ p.payeeName }}<small>{{ p.reference }} · {{ p.createdAt | when }}</small></span>
+            </a>
+          </td>
+          <td class="mono">{{ p.reference }}</td>
+          @if (admin()) { <td class="extra mono">#{{ p.userId }}</td> }
+          <td class="num total">{{ p.amount | inr }}</td>
+          <td class="extra">{{ p.createdAt | when }}</td>
+          <td class="status"><app-pill [value]="p.status" /></td>
+          <td class="go"><svg aria-hidden="true"><use href="icons.svg#chevron-right" /></svg></td>
+        </tr>
+      } @empty {
+        <tr>
+          <td [attr.colspan]="admin() ? 7 : 6" class="empty">
+            @if (loading()) { Loading payments… } @else { No payments match these filters. <button (click)="clearFilters()">Clear filters</button> }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  <app-pager [page]="page" [size]="size" [total]="result()?.totalElements ?? 0" noun="payments" (changed)="goTo($event)" />
+</article>
+
+<app-drawer [open]="creating()" heading="New payment" [busy]="busy()" (closed)="closeNew()">
+  <p>
+    The amount is debited from your wallet immediately and held in clearing until the bank confirms settlement.
+    Available balance: <b>{{ account()?.balance | inr }}</b>
+  </p>
+  <form #f="ngForm" (ngSubmit)="f.valid && submit()" novalidate>
+    <label
+      >Payee name<input name="payeeName" required maxlength="100" placeholder="Company or person" [(ngModel)]="form.payeeName" #n="ngModel"
+    /></label>
+    @if ((n.invalid && (n.touched || f.submitted)) || fields()['payeeName']) {
+      <small class="fieldError">{{ fields()['payeeName'] || 'Enter the payee name.' }}</small>
+    }
+    <label
+      >Payee account number<input name="payeeAccount" required pattern="[A-Za-z0-9]{6,34}" placeholder="6–34 letters or digits"
+        [(ngModel)]="form.payeeAccount" #a="ngModel"
+    /></label>
+    @if ((a.invalid && (a.touched || f.submitted)) || fields()['payeeAccount']) {
+      <small class="fieldError">{{ fields()['payeeAccount'] || 'Use 6 to 34 letters or digits.' }}</small>
+    }
+    <label
+      >Amount (INR)<input type="number" name="amount" required min="0.01" max="10000000" step="0.01" placeholder="0.00"
+        [(ngModel)]="form.amount" #m="ngModel"
+    /></label>
+    @if ((m.invalid && (m.touched || f.submitted)) || fields()['amount']) {
+      <small class="fieldError">{{ fields()['amount'] || 'Enter an amount between ₹0.01 and ₹1,00,00,000.' }}</small>
+    }
+    <label>Description (optional)<textarea name="description" rows="2" maxlength="200" [(ngModel)]="form.description"></textarea></label>
+    @if (formError()) {
+      <div class="notice error" role="alert">{{ formError() }}</div>
+    }
+    <button class="primary" [disabled]="busy()">
+      {{ busy() ? 'Processing…' : 'Pay ' + ((form.amount || 0) | inr) }} <svg aria-hidden="true"><use href="icons.svg#arrow-right" /></svg>
+    </button>
+  </form>
+</app-drawer>

@@ -1,0 +1,35 @@
+# Local development: PostgreSQL 16 + FinLedger (UI and API on http://localhost:8081)
+#   cp .env.example .env   # then edit the values
+#   docker compose up --build
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${DB_NAME:-finledger}
+      POSTGRES_USER: ${DB_USERNAME:-finledger}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-finledger} -d ${DB_NAME:-finledger}"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8081:8080"
+    environment:
+      DB_HOST: db
+      DB_NAME: ${DB_NAME:-finledger}
+      DB_USERNAME: ${DB_USERNAME:-finledger}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      FINLEDGER_ADMIN_EMAIL: ${FINLEDGER_ADMIN_EMAIL:-}
+      FINLEDGER_ADMIN_PASSWORD: ${FINLEDGER_ADMIN_PASSWORD:-}
+volumes:
+  pgdata:

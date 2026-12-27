@@ -1,0 +1,68 @@
+<section class="head">
+  <div>
+    <h1>Operations overview</h1>
+    <p>Users, payment flow, ledger health and reconciliation at a glance.</p>
+  </div>
+  <div class="actions">
+    <button class="outline" (click)="load()" [disabled]="loading()"><svg aria-hidden="true"><use href="icons.svg#rotate-cw" /></svg> Refresh</button>
+    <a class="primary" routerLink="/reconciliation"><svg aria-hidden="true"><use href="icons.svg#upload" /></svg> Upload settlement</a>
+  </div>
+</section>
+@if (error()) {
+  <div class="notice error" role="alert">{{ error() }}<button (click)="load()">Retry</button></div>
+}
+@if (loading() && !stats()) {
+  <div class="loading" role="status">Loading statistics…</div>
+}
+@if (stats(); as s) {
+  <div class="stats">
+    <div class="tile hero">
+      <span><svg aria-hidden="true"><use href="icons.svg#landmark" /></svg> Settlement bank</span>
+      <strong>{{ s.bankBalance | inr }}</strong>
+      <small>= wallets {{ s.walletBalances | inr }} + clearing {{ s.clearingBalance | inr }}</small>
+    </div>
+    <a class="tile" routerLink="/admin/users">
+      <span><i class="Open"><svg aria-hidden="true"><use href="icons.svg#users-round" /></svg></i>Users</span>
+      <strong>{{ s.users }}</strong><small>{{ s.enabledUsers }} active · {{ s.admins }} admins</small>
+    </a>
+    <a class="tile" routerLink="/admin/payments">
+      <span><i class="PROCESSING"><svg aria-hidden="true"><use href="icons.svg#credit-card" /></svg></i>Payments today</span>
+      <strong>{{ s.paymentsToday }}</strong><small>{{ s.volumeToday | inr }} accepted</small>
+    </a>
+    <a class="tile" routerLink="/reconciliation">
+      <span><i [class]="s.openExceptions ? 'FAILED' : 'SETTLED'"><svg aria-hidden="true"><use href="icons.svg#circle-alert" /></svg></i>Open exceptions</span>
+      <strong>{{ s.openExceptions }}</strong><small>Reconciliation items to review</small>
+    </a>
+  </div>
+
+  <div class="grid2">
+    <article class="panel">
+      <h2>Ledger integrity</h2>
+      @if (s.ledgerConsistent) {
+        <p class="ok"><svg aria-hidden="true"><use href="icons.svg#badge-check" /></svg> Consistent: debits equal credits, every entry balances and stored balances match the journal.</p>
+      } @else {
+        <p class="negative"><svg aria-hidden="true"><use href="icons.svg#triangle-alert" /></svg> Inconsistency detected. Open the ledger for details.</p>
+      }
+      <a routerLink="/admin/ledger">Open general ledger →</a>
+      <h3>Last reconciliation</h3>
+      @if (s.lastRun; as r) {
+        <p>
+          <a [routerLink]="['/reconciliation', r.id]">Run #{{ r.id }}</a> · {{ r.fileName }} · {{ r.createdAt | when }}<br />
+          {{ r.matched }} matched · {{ r.mismatched }} mismatched · {{ r.notFound }} not found · {{ r.missingInFile }} missing from file
+        </p>
+      } @else {
+        <p>No settlement file processed yet.</p>
+      }
+    </article>
+    <article class="panel">
+      <h2>Payments by status</h2>
+      @for (t of s.paymentsByStatus; track t.status) {
+        <div class="reportRow">
+          <div><app-pill [value]="t.status" /><b>{{ t.count }}</b><b>{{ t.amount | inr }}</b></div>
+          <div class="track"><div [class]="t.status" [style.width.%]="(t.count * 100) / totalPayments(s)"></div></div>
+        </div>
+      }
+      <small>Generated {{ s.generatedAt | when }}</small>
+    </article>
+  </div>
+}

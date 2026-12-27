@@ -1,0 +1,67 @@
+<section class="head">
+  <div>
+    <h1>Welcome, {{ auth.user()?.fullName }}</h1>
+    <p>Your wallet balance, payment activity and recent payments.</p>
+  </div>
+  <div class="actions">
+    <a class="outline" routerLink="/ledger"><svg aria-hidden="true"><use href="icons.svg#book-open" /></svg> Statement</a>
+    <a class="primary" routerLink="/payments" [queryParams]="{ new: 1 }"
+      ><svg aria-hidden="true"><use href="icons.svg#plus" /></svg> New payment</a
+    >
+  </div>
+</section>
+
+@if (error()) {
+  <div class="notice error" role="alert">{{ error() }}<button (click)="load()">Retry</button></div>
+}
+@if (loading() && !data()) {
+  <div class="loading" role="status"><svg aria-hidden="true"><use href="icons.svg#rotate-cw" /></svg> Loading your dashboard…</div>
+}
+
+@if (data(); as d) {
+  <div class="stats">
+    <div class="tile hero">
+      <span><svg aria-hidden="true"><use href="icons.svg#wallet" /></svg> Available balance</span>
+      <strong>{{ d.account.balance | inr }}</strong>
+      <small>{{ d.account.code }} · paid {{ d.paidThisMonth | inr }} this month</small>
+    </div>
+    @for (s of d.byStatus.slice(0, 3); track s.status) {
+      <a class="tile" routerLink="/payments" [queryParams]="{ status: s.status }">
+        <span><i [class]="s.status"><svg aria-hidden="true"><use [attr.href]="'icons.svg#' + icons[s.status]" /></svg></i>{{ s.status === 'PROCESSING' ? 'Awaiting settlement' : s.status === 'SETTLED' ? 'Settled' : 'Cancelled' }}</span>
+        <strong>{{ s.count }}</strong><small>{{ s.amount | inr }}</small>
+      </a>
+    }
+  </div>
+
+  @if (d.account.balance === 0 && !d.recent.length) {
+    <div class="notice" role="status">
+      <svg aria-hidden="true"><use href="icons.svg#circle-help" /></svg>
+      Your wallet is empty. An administrator must record a deposit before you can make payments.
+    </div>
+  }
+
+  <article>
+    <div class="bar">
+      <h2>Recent payments</h2>
+      <a class="outline small" routerLink="/payments">View all</a>
+    </div>
+    <table class="records">
+      <thead>
+        <tr><th>Payee</th><th>Reference</th><th class="num">Amount</th><th class="extra">Created</th><th class="status">Status</th></tr>
+      </thead>
+      <tbody>
+        @for (p of d.recent; track p.id) {
+          <tr>
+            <td><a class="entity" [routerLink]="['/payments', p.id]"><span>{{ p.payeeName }}<small>{{ p.reference }}</small></span></a></td>
+            <td class="mono">{{ p.reference }}</td>
+            <td class="num total">{{ p.amount | inr }}</td>
+            <td class="extra">{{ p.createdAt | when }}</td>
+            <td class="status"><app-pill [value]="p.status" /></td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5" class="empty">No payments yet.</td></tr>
+        }
+      </tbody>
+    </table>
+  </article>
+}

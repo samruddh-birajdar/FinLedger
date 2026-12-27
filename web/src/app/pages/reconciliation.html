@@ -1,0 +1,77 @@
+<section class="head">
+  <div>
+    <h1>Payment reconciliation</h1>
+    <p>Upload the bank's settlement file to match it against payments awaiting settlement.</p>
+  </div>
+</section>
+<div class="grid2">
+  <article class="panel">
+    <h2>Upload settlement file</h2>
+    <p>CSV, UTF-8, at most 1 MB and 10,000 rows. The settlement date column is optional.</p>
+    <pre>reference,amount,settlement_date
+PAY-100001,2500.00,2026-12-27
+PAY-100002,780.50,2026-12-27</pre>
+    <label class="file" [class.chosen]="file()">
+      <svg aria-hidden="true"><use href="icons.svg#file-up" /></svg>
+      {{ file()?.name ?? 'Choose CSV file' }}
+      <input type="file" accept=".csv,text/csv" #picker (change)="choose(picker)" [disabled]="busy()" />
+    </label>
+    @if (uploadError()) {
+      <div class="notice error" role="alert">{{ uploadError() }}</div>
+    }
+    @if (duplicateRun(); as runId) {
+      <p>
+        <a [routerLink]="['/reconciliation', runId]">View run #{{ runId }}</a> or process the file again. Reprocessing is safe:
+        payments that are already settled are reported as "already settled" and are not posted twice.
+      </p>
+      <button class="outline wide" [disabled]="busy()" (click)="upload(true)">Reprocess this file</button>
+    } @else {
+      <button class="primary wide" [disabled]="!file() || busy()" (click)="upload()">
+        {{ busy() ? 'Processing…' : 'Reconcile' }} <svg aria-hidden="true"><use href="icons.svg#arrow-right" /></svg>
+      </button>
+    }
+  </article>
+  <article class="panel">
+    <h2>What happens</h2>
+    <ul class="steps">
+      <li><b>Matched</b> — payment was awaiting settlement and the amounts agree: it is settled (Dr clearing, Cr bank).</li>
+      <li><b>Amount mismatch</b> — the bank reported a different amount: the payment stays open for review.</li>
+      <li><b>Not found</b> — the bank reported a reference FinLedger does not know.</li>
+      <li><b>Missing in file</b> — a payment awaiting settlement was not in the file.</li>
+      <li><b>Duplicate, invalid row, invalid state</b> — repeated references, unreadable rows, or cancelled payments.</li>
+    </ul>
+    <p>The whole file is processed in one database transaction: either every result is saved, or nothing is.</p>
+  </article>
+</div>
+
+<article>
+  <div class="bar"><h2>Runs <span class="badge">{{ runs()?.totalElements ?? 0 }}</span></h2></div>
+  @if (error()) {
+    <div class="notice error" role="alert">{{ error() }}<button (click)="loadRuns()">Retry</button></div>
+  }
+  <table class="records">
+    <thead>
+      <tr><th>Run</th><th>File</th><th class="num">Rows</th><th class="num">Matched</th><th class="num">Exceptions</th><th class="extra">Processed</th><th></th></tr>
+    </thead>
+    <tbody>
+      @for (r of runs()?.content ?? []; track r.id) {
+        <tr>
+          <td><a class="entity" [routerLink]="['/reconciliation', r.id]"><span>#{{ r.id }}@if (r.reprocessOf) { <small>reprocess of #{{ r.reprocessOf }}</small> }</span></a></td>
+          <td>{{ r.fileName }}</td>
+          <td class="num">{{ r.totalRows }}</td>
+          <td class="num">{{ r.matched }}</td>
+          <td class="num" [class.negative]="exceptions(r) > 0">{{ exceptions(r) }}</td>
+          <td class="extra">{{ r.createdAt | when }}</td>
+          <td class="go"><svg aria-hidden="true"><use href="icons.svg#chevron-right" /></svg></td>
+        </tr>
+      } @empty {
+        <tr><td colspan="7" class="empty">{{ loading() ? 'Loading…' : 'No settlement files processed yet.' }}</td></tr>
+      }
+    </tbody>
+  </table>
+  <app-pager [page]="page" [size]="10" [total]="runs()?.totalElements ?? 0" noun="runs" (changed)="goTo($event)" />
+</article>
+
+<article>
+  <app-records initialReview="OPEN" />
+</article>

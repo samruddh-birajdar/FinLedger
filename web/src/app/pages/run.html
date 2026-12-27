@@ -1,0 +1,25 @@
+<section class="head">
+  <div>
+    <a class="back" routerLink="/reconciliation"><svg aria-hidden="true"><use href="icons.svg#chevron-left" /></svg> Reconciliation</a>
+    <h1>Run #{{ id() }}</h1>
+    @if (run(); as r) {
+      <p>{{ r.fileName }} · {{ r.totalRows }} rows · processed {{ r.createdAt | when }}@if (r.reprocessOf) { · reprocess of run #{{ r.reprocessOf }} }</p>
+    }
+  </div>
+</section>
+@if (error()) {
+  <div class="notice error" role="alert">{{ error() }}</div>
+}
+@if (run(); as r) {
+  <div class="counters">
+    <div class="MATCHED"><strong>{{ r.matched }}</strong><small>Matched and settled</small></div>
+    <div class="ALREADY_SETTLED"><strong>{{ r.alreadySettled }}</strong><small>Already settled</small></div>
+    <div class="AMOUNT_MISMATCH"><strong>{{ r.mismatched }}</strong><small>Amount mismatch</small></div>
+    <div class="NOT_FOUND"><strong>{{ r.notFound }}</strong><small>Not found</small></div>
+    <div class="MISSING_IN_FILE"><strong>{{ r.missingInFile }}</strong><small>Missing in file</small></div>
+    <div class="INVALID_ROW"><strong>{{ r.duplicates + r.invalid + r.invalidState }}</strong><small>Duplicate / invalid</small></div>
+  </div>
+}
+<article>
+  <app-records [runId]="runId()" />
+</article>

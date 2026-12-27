@@ -1,0 +1,87 @@
+<section class="head">
+  <div>
+    <h1>Users</h1>
+    <p>Manage customer and administrator accounts and credit deposits to wallets.</p>
+  </div>
+</section>
+@if (message()) {
+  <div class="notice" role="status">
+    <svg aria-hidden="true"><use href="icons.svg#circle-check" /></svg> {{ message() }}
+    <button (click)="message.set('')" aria-label="Dismiss"><svg aria-hidden="true"><use href="icons.svg#x" /></svg></button>
+  </div>
+}
+@if (error()) {
+  <div class="notice error" role="alert">{{ error() }}<button (click)="load()">Retry</button></div>
+}
+<article>
+  <div class="bar">
+    <h2>Accounts <span class="badge">{{ result()?.totalElements ?? 0 }}</span></h2>
+    <div class="filters">
+      <div class="search">
+        <svg aria-hidden="true"><use href="icons.svg#search" /></svg><input type="search" aria-label="Search users" placeholder="Name or email" [(ngModel)]="q" (ngModelChange)="search()" />
+      </div>
+      <div class="select">
+        <svg aria-hidden="true"><use href="icons.svg#list-filter" /></svg
+        ><select aria-label="Role" [(ngModel)]="role" (ngModelChange)="filter()">
+          <option value="">All roles</option><option value="USER">Customers</option><option value="ADMIN">Admins</option></select
+        ><svg aria-hidden="true"><use href="icons.svg#chevron-down" /></svg>
+      </div>
+      <div class="select">
+        <svg aria-hidden="true"><use href="icons.svg#list-filter" /></svg
+        ><select aria-label="Status" [(ngModel)]="enabled" (ngModelChange)="filter()">
+          <option value="">Any status</option><option value="true">Active</option><option value="false">Disabled</option></select
+        ><svg aria-hidden="true"><use href="icons.svg#chevron-down" /></svg>
+      </div>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr><th>User</th><th>Role</th><th class="extra">Joined</th><th class="num">Wallet</th><th>Status</th><th class="num">Actions</th></tr>
+    </thead>
+    <tbody>
+      @for (u of result()?.content ?? []; track u.id) {
+        <tr>
+          <td><b>{{ u.fullName }}</b>@if (isSelf(u)) { <span class="badge">You</span> }<br /><small>{{ u.email }} · #{{ u.id }}</small></td>
+          <td><app-pill [value]="u.role" /></td>
+          <td class="extra">{{ u.createdAt | when }}</td>
+          <td class="num">@if (u.walletCode) { {{ u.walletBalance | inr }}<br /><small class="mono">{{ u.walletCode }}</small> } @else { — }</td>
+          <td>
+            <app-pill [value]="u.enabled ? 'ACTIVE' : 'DISABLED'" />
+            @if (u.locked) { <app-pill value="LOCKED" /> }
+          </td>
+          <td class="num rowActions">
+            @if (u.walletCode && u.enabled) { <button class="outline small" (click)="openDeposit(u)">Deposit</button> }
+            @if (u.locked) { <button class="outline small" (click)="update(u, { unlock: true }, 'Unlock')">Unlock</button> }
+            @if (!isSelf(u)) {
+              <button class="outline small" (click)="update(u, { enabled: !u.enabled }, u.enabled ? 'Disable account' : 'Enable account')">
+                {{ u.enabled ? 'Disable' : 'Enable' }}
+              </button>
+              <button class="outline small" (click)="update(u, { role: u.role === 'ADMIN' ? 'USER' : 'ADMIN' }, u.role === 'ADMIN' ? 'Make customer' : 'Make administrator')">
+                {{ u.role === 'ADMIN' ? 'Make customer' : 'Make admin' }}
+              </button>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="6" class="empty">{{ loading() ? 'Loading…' : 'No users match.' }}</td></tr>
+      }
+    </tbody>
+  </table>
+  <app-pager [page]="page" [size]="size" [total]="result()?.totalElements ?? 0" noun="users" (changed)="goTo($event)" />
+</article>
+
+<app-drawer [open]="!!depositFor()" heading="Record deposit" [busy]="busy()" (closed)="depositFor.set(null)">
+  @if (depositFor(); as u) {
+    <div class="detail">
+      <h3>{{ u.fullName }}</h3>
+      <small>{{ u.walletCode }} · current balance {{ u.walletBalance | inr }}</small>
+    </div>
+    <p>Posts Dr SYS-BANK / Cr {{ u.walletCode }}. Record a deposit only after the funds have reached the bank account.</p>
+    <form #f="ngForm" (ngSubmit)="f.valid && deposit()">
+      <label>Amount (INR)<input type="number" name="amount" required min="0.01" max="10000000" step="0.01" [(ngModel)]="amount" /></label>
+      <label>Note (optional)<input name="note" maxlength="200" placeholder="Bank transfer reference" [(ngModel)]="note" /></label>
+      @if (depositError()) { <div class="notice error" role="alert">{{ depositError() }}</div> }
+      <button class="primary" [disabled]="busy() || f.invalid">{{ busy() ? 'Posting…' : 'Credit wallet' }}</button>
+    </form>
+  }
+</app-drawer>

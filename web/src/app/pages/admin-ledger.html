@@ -1,0 +1,83 @@
+<section class="head">
+  <div>
+    <h1>General ledger</h1>
+    <p>Chart of accounts, integrity check and every journal entry. Entries are append-only.</p>
+  </div>
+</section>
+@if (error()) {
+  <div class="notice error" role="alert">{{ error() }}<button (click)="load()">Retry</button></div>
+}
+@if (integrity(); as i) {
+  <div class="notice" [class.error]="!i.consistent" role="status">
+    <svg aria-hidden="true"><use [attr.href]="'icons.svg#' + (i.consistent ? 'badge-check' : 'triangle-alert')" /></svg>
+    @if (i.consistent) {
+      Ledger consistent · total debits {{ i.totalDebits | inr }} = total credits {{ i.totalCredits | inr }} · assets
+      {{ i.totalAssets | inr }} = liabilities {{ i.totalLiabilities | inr }}
+    } @else {
+      Ledger inconsistent: {{ i.unbalancedEntries.length }} unbalanced entries, {{ i.accountMismatches.length }} account balance mismatches.
+    }
+    <small class="pushRight">checked {{ i.checkedAt | when }}</small>
+  </div>
+}
+<div class="grid2">
+  <article>
+    <div class="bar"><h2>System accounts</h2></div>
+    <table>
+      <thead><tr><th>Account</th><th>Type</th><th class="num">Balance</th></tr></thead>
+      <tbody>
+        @for (a of system(); track a.id) {
+          <tr><td><span class="mono">{{ a.code }}</span><br /><small>{{ a.name }}</small></td><td>{{ a.type | label }}</td><td class="num total">{{ a.balance | inr }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </article>
+  <article>
+    <div class="bar"><h2>Customer wallets <span class="badge">{{ wallets().length }}</span></h2></div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Wallet</th><th class="num">Balance</th></tr></thead>
+        <tbody>
+          @for (a of wallets(); track a.id) {
+            <tr><td><span class="mono">{{ a.code }}</span><br /><small>{{ a.name }}</small></td><td class="num">{{ a.balance | inr }}</td></tr>
+          } @empty {
+            <tr><td colspan="2" class="empty">No customer wallets yet.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </article>
+</div>
+<article>
+  <div class="bar">
+    <h2>Journal <span class="badge">{{ journal()?.totalElements ?? 0 }}</span></h2>
+    <div class="filters subfilters inline">
+      <div class="select">
+        <svg aria-hidden="true"><use href="icons.svg#list-filter" /></svg
+        ><select aria-label="Entry type" [(ngModel)]="type" (ngModelChange)="filter()">
+          <option value="">All types</option>
+          @for (t of types; track t) { <option [value]="t">{{ t | label }}</option> }</select
+        ><svg aria-hidden="true"><use href="icons.svg#chevron-down" /></svg>
+      </div>
+      <label>From <input type="date" [(ngModel)]="from" (change)="filter()" /></label>
+      <label>To <input type="date" [(ngModel)]="to" (change)="filter()" /></label>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>Entry</th><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
+    <tbody>
+      @for (e of journal()?.content ?? []; track e.id) {
+        @for (l of e.lines; track $index; let first = $first) {
+          <tr [class.entryStart]="first">
+            <td>@if (first) { <b>#{{ e.id }} {{ e.entryType | label }}</b> · <span class="mono">{{ e.reference }}</span><br /><small>{{ e.createdAt | when }} · {{ e.description }}</small> }</td>
+            <td><span class="mono">{{ l.accountCode }}</span></td>
+            <td class="num">{{ l.direction === 'DEBIT' ? (l.amount | inr) : '' }}</td>
+            <td class="num">{{ l.direction === 'CREDIT' ? (l.amount | inr) : '' }}</td>
+          </tr>
+        }
+      } @empty {
+        <tr><td colspan="4" class="empty">{{ loading() ? 'Loading…' : 'No journal entries in this period.' }}</td></tr>
+      }
+    </tbody>
+  </table>
+  <app-pager [page]="page" [size]="size" [total]="journal()?.totalElements ?? 0" noun="entries" (changed)="goTo($event)" />
+</article>

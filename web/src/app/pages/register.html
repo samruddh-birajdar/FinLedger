@@ -1,0 +1,39 @@
+<section class="auth">
+  <article class="card">
+    <img src="mark.svg" alt="" class="authMark" />
+    <h1>Create your account</h1>
+    <p>You get a wallet in Indian rupees. An administrator credits deposits to it.</p>
+    <form #f="ngForm" (ngSubmit)="f.valid && submit()" novalidate>
+      <label
+        >Full name<input name="fullName" autocomplete="name" required minlength="2" maxlength="100" [(ngModel)]="fullName" #n="ngModel"
+      /></label>
+      @if ((n.invalid && (n.touched || f.submitted)) || fields()['fullName']) {
+        <small class="fieldError">{{ fields()['fullName'] || 'Enter your full name (at least 2 characters).' }}</small>
+      }
+      <label
+        >Email<input type="email" name="email" autocomplete="email" required email maxlength="254" [(ngModel)]="email" #e="ngModel"
+      /></label>
+      @if ((e.invalid && (e.touched || f.submitted)) || fields()['email']) {
+        <small class="fieldError">{{ fields()['email'] || 'Enter a valid email address.' }}</small>
+      }
+      <label
+        >Password<input type="password" name="password" autocomplete="new-password" required [pattern]="passwordPattern"
+          [(ngModel)]="password" #p="ngModel"
+      /></label>
+      <small [class.fieldError]="(p.invalid && (p.touched || f.submitted)) || fields()['password']">
+        {{ fields()['password'] || '8–72 characters with at least one letter and one digit.' }}
+      </small>
+      <label
+        >Confirm password<input type="password" name="confirm" autocomplete="new-password" required [(ngModel)]="confirm"
+      /></label>
+      @if (fields()['confirm']) {
+        <small class="fieldError">{{ fields()['confirm'] }}</small>
+      }
+      @if (error()) {
+        <div class="notice error" role="alert">{{ error() }}</div>
+      }
+      <button class="primary wide" [disabled]="busy()">{{ busy() ? 'Creating account…' : 'Create account' }}</button>
+    </form>
+    <p class="switch">Already registered? <a routerLink="/login">Sign in</a></p>
+  </article>
+</section>

@@ -1,0 +1,70 @@
+<div class="bar">
+  <h2>{{ runId() ? 'Records' : 'Exceptions to review' }} <span class="badge">{{ result()?.totalElements ?? 0 }}</span></h2>
+  <div class="filters">
+    <div class="select wideSelect">
+      <svg aria-hidden="true"><use href="icons.svg#list-filter" /></svg
+      ><select aria-label="Outcome" [(ngModel)]="outcome" (ngModelChange)="filter()">
+        <option value="">All outcomes</option>
+        @for (o of outcomes; track o) { <option [value]="o">{{ o | label }}</option> }</select
+      ><svg aria-hidden="true"><use href="icons.svg#chevron-down" /></svg>
+    </div>
+    <div class="select">
+      <svg aria-hidden="true"><use href="icons.svg#list-filter" /></svg
+      ><select aria-label="Review status" [(ngModel)]="review" (ngModelChange)="filter()">
+        <option value="">Any review</option><option value="OPEN">Open</option><option value="RESOLVED">Resolved</option><option value="NOT_REQUIRED">Not required</option></select
+      ><svg aria-hidden="true"><use href="icons.svg#chevron-down" /></svg>
+    </div>
+  </div>
+</div>
+@if (error()) {
+  <div class="notice error" role="alert">{{ error() }}<button (click)="load()">Retry</button></div>
+}
+<table>
+  <thead>
+    <tr>
+      @if (!runId()) { <th>Run</th> }
+      <th>Line</th><th>Reference</th><th class="num">Reported</th><th class="num extra">Expected</th><th class="num extra">Difference</th>
+      <th>Outcome</th><th>Review</th><th></th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (r of result()?.content ?? []; track r.id) {
+      <tr>
+        @if (!runId()) { <td><a [routerLink]="['/reconciliation', r.runId]">#{{ r.runId }}</a></td> }
+        <td>{{ r.lineNumber ?? '—' }}</td>
+        <td>
+          @if (r.paymentId) { <a class="mono" [routerLink]="['/payments', r.paymentId]">{{ r.reference }}</a> } @else { <span class="mono">{{ r.reference ?? '—' }}</span> }
+          <br /><small class="wrapText">{{ r.message }}</small>
+        </td>
+        <td class="num">{{ r.reportedAmount | inr }}</td>
+        <td class="num extra">{{ r.expectedAmount | inr }}</td>
+        <td class="num extra" [class.negative]="(difference(r) ?? 0) !== 0">{{ difference(r) === null ? '—' : (difference(r) | inr) }}</td>
+        <td><app-pill [value]="r.outcome" /></td>
+        <td>
+          <app-pill [value]="r.reviewStatus" />
+          @if (r.reviewNote) { <br /><small class="wrapText" [title]="r.reviewNote">{{ r.reviewNote }}</small> }
+        </td>
+        <td>@if (r.reviewStatus === 'OPEN') { <button class="outline small" (click)="openResolve(r)">Resolve</button> }</td>
+      </tr>
+    } @empty {
+      <tr><td [attr.colspan]="runId() ? 8 : 9" class="empty">{{ loading() ? 'Loading…' : 'Nothing to show.' }}</td></tr>
+    }
+  </tbody>
+</table>
+<app-pager [page]="page" [size]="size" [total]="result()?.totalElements ?? 0" (changed)="goTo($event)" />
+
+<app-drawer [open]="!!resolving()" heading="Resolve exception" [busy]="busy()" (closed)="resolving.set(null)">
+  @if (resolving(); as r) {
+    <div class="detail">
+      <app-pill [value]="r.outcome" />
+      <h3 class="mono">{{ r.reference ?? 'Line ' + r.lineNumber }}</h3>
+      <p>{{ r.message }}</p>
+    </div>
+    <p>Record what you checked and decided. The note is kept with the record for audit.</p>
+    <form #f="ngForm" (ngSubmit)="f.valid && resolve()">
+      <label>Resolution note<textarea name="note" rows="4" required minlength="3" maxlength="500" [(ngModel)]="note"></textarea></label>
+      @if (resolveError()) { <div class="notice error" role="alert">{{ resolveError() }}</div> }
+      <button class="primary" [disabled]="busy() || f.invalid">{{ busy() ? 'Saving…' : 'Mark as resolved' }}</button>
+    </form>
+  }
+</app-drawer>

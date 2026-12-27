@@ -1,0 +1,56 @@
+<section class="head">
+  <div>
+    <h1>Wallet statement</h1>
+    <p>Double-entry postings on your wallet. Credits increase the balance, debits reduce it.</p>
+  </div>
+  <div class="actions">
+    <a class="outline" [href]="csvUrl()" download><svg aria-hidden="true"><use href="icons.svg#download" /></svg> Download CSV</a>
+  </div>
+</section>
+@if (error()) {
+  <div class="notice error" role="alert">{{ error() }}<button (click)="load()">Retry</button></div>
+}
+@if (account(); as a) {
+  <div class="balances">
+    <div class="hero">
+      <span><svg aria-hidden="true"><use href="icons.svg#wallet" /></svg> {{ a.name }}</span>
+      <strong>{{ a.balance | inr }}</strong><small>{{ a.code }} · available balance</small>
+    </div>
+    <div>
+      <span><svg aria-hidden="true"><use href="icons.svg#scale" /></svg> How it works</span>
+      <p>
+        A deposit credits your wallet. A payment debits it and credits the clearing account. A cancellation reverses
+        that entry. Entries are never edited or deleted.
+      </p>
+    </div>
+  </div>
+}
+<article>
+  <div class="bar">
+    <h2>Statement <span class="badge">{{ lines()?.totalElements ?? 0 }}</span></h2>
+    <div class="filters subfilters inline">
+      <label>From <input type="date" [(ngModel)]="from" (change)="filter()" /></label>
+      <label>To <input type="date" [(ngModel)]="to" (change)="filter()" /></label>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Type</th><th class="extra">Reference</th><th class="num">Debit</th><th class="num">Credit</th><th class="num">Balance</th></tr>
+    </thead>
+    <tbody>
+      @for (l of lines()?.content ?? []; track l.lineId) {
+        <tr>
+          <td>{{ l.createdAt | when }}</td>
+          <td>{{ l.entryType | label }}<br /><small>{{ l.description }}</small></td>
+          <td class="mono extra">{{ l.reference }}</td>
+          <td class="num negative">{{ l.direction === 'DEBIT' ? (l.amount | inr) : '' }}</td>
+          <td class="num">{{ l.direction === 'CREDIT' ? (l.amount | inr) : '' }}</td>
+          <td class="num total">{{ l.balanceAfter | inr }}</td>
+        </tr>
+      } @empty {
+        <tr><td colspan="6" class="empty">{{ loading() ? 'Loading…' : 'No ledger entries in this period.' }}</td></tr>
+      }
+    </tbody>
+  </table>
+  <app-pager [page]="page" [size]="size" [total]="lines()?.totalElements ?? 0" noun="entries" (changed)="goTo($event)" />
+</article>

@@ -1,0 +1,30 @@
+<header>
+  <nav class="wrap">
+    <a class="brand" [routerLink]="auth.user() ? auth.home() : '/login'"><img src="mark.svg" alt="" />FinLedger</a>
+    @if (auth.user(); as user) {
+      <div class="navlinks">
+        @for (link of links(); track link.path) {
+          <a [routerLink]="link.path" routerLinkActive="selected" [routerLinkActiveOptions]="{ exact: !!link.exact }">
+            <svg aria-hidden="true"><use [attr.href]="'icons.svg#' + link.icon" /></svg> {{ link.label }}
+          </a>
+        }
+      </div>
+      <div class="tools">
+        <span class="env">{{ auth.isAdmin() ? 'Administrator' : 'Customer' }}</span>
+        <a class="user" routerLink="/profile" [attr.aria-label]="'Profile of ' + user.fullName" title="Profile">
+          <b>{{ initials() }}</b>
+        </a>
+        <button (click)="auth.logout()" title="Sign out" aria-label="Sign out">
+          <svg aria-hidden="true"><use href="icons.svg#arrow-right" /></svg>
+        </button>
+      </div>
+    }
+  </nav>
+</header>
+<main class="wrap">
+  <router-outlet />
+  <div class="footnote">
+    <svg aria-hidden="true"><use href="icons.svg#shield-check" /></svg> FinLedger · Double-entry ledger and payment
+    reconciliation <span>INR · Indian rupee</span>
+  </div>
+</main>
