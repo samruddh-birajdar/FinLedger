@@ -142,6 +142,7 @@ Every setting comes from an environment variable. Nothing secret is stored in th
 |---|---|---|
 | `DB_HOST` / `DB_PORT` / `DB_NAME` | `localhost` / `5432` / `finledger` | PostgreSQL location |
 | `DB_URL` | built from the three above | full JDBC URL (overrides them) |
+| `DATABASE_URL` | — | alternative to all `DB_*` variables: a `postgresql://user:password@host:port/db` URL as given by Render; ignored when `DB_URL` is set |
 | `DB_USERNAME` | `finledger` | database user |
 | `DB_PASSWORD` | **none: required** | database password; the app will not start without it |
 | `FINLEDGER_ADMIN_EMAIL`, `FINLEDGER_ADMIN_PASSWORD` | empty | create the first administrator at startup (see §6) |
@@ -272,7 +273,7 @@ Errors always have the same JSON shape: `{status, code, message, fields, details
 
 ## 9. Deployment notes
 
-* `render.yaml` defines the Docker web service **and a PostgreSQL database**, and wires `DB_*` from it. Set `FINLEDGER_ADMIN_EMAIL` and `FINLEDGER_ADMIN_PASSWORD` in the Render dashboard.
+* `render.yaml` defines the Docker web service **and a free PostgreSQL 16 database** (`finledger-db`, Oregon), and links the database's connection string to the service as `DATABASE_URL`. Render generates `FINLEDGER_ADMIN_PASSWORD`; reveal it in the service's *Environment* tab to sign in as the admin. Set `FINLEDGER_ADMIN_EMAIL` there too. A free Render database expires 30 days after creation unless upgraded.
 * `web/vercel.json` serves the Angular build on Vercel and forwards `/api` to the Render service on the same origin, so the session cookie works.
 * Sessions are held in server memory. Run one instance, or add Spring Session JDBC before scaling out.
 
