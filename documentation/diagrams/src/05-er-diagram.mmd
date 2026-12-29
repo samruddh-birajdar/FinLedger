@@ -1,0 +1,129 @@
+%% ER diagram generated from src/main/resources/db/migration/V1__initial_schema.sql
+%% PK = primary key, FK = foreign key, UK = unique. journal_entries.source_id is a logical
+%% reference (deposits.id for DEPOSIT, payments.id otherwise) and has no FOREIGN KEY constraint.
+erDiagram
+    USERS ||--o| ACCOUNTS : "owns wallet (owner_id)"
+    USERS ||--o{ PAYMENTS : "makes (user_id)"
+    USERS ||--o{ DEPOSITS : "records (created_by)"
+    ACCOUNTS ||--o{ DEPOSITS : "is credited by (account_id)"
+    USERS |o--o{ JOURNAL_ENTRIES : "posts (created_by)"
+    JOURNAL_ENTRIES ||--|{ JOURNAL_LINES : "has 2..n (entry_id)"
+    ACCOUNTS ||--o{ JOURNAL_LINES : "is affected by (account_id)"
+    USERS ||--o{ RECONCILIATION_RUNS : "uploads (uploaded_by)"
+    RECONCILIATION_RUNS |o--o{ RECONCILIATION_RUNS : "reprocess_of"
+    RECONCILIATION_RUNS ||--o{ RECONCILIATION_RECORDS : "contains (run_id)"
+    PAYMENTS |o--o{ RECONCILIATION_RECORDS : "is matched by (payment_id)"
+    USERS |o--o{ RECONCILIATION_RECORDS : "reviews (reviewed_by)"
+
+    USERS {
+        bigserial id PK
+        varchar email UK "lower case"
+        varchar full_name
+        varchar password_hash "BCrypt"
+        varchar role "USER or ADMIN"
+        boolean enabled
+        integer failed_login_attempts
+        timestamptz locked_until
+        timestamptz created_at
+        timestamptz updated_at
+        bigint version
+    }
+    ACCOUNTS {
+        bigserial id PK
+        varchar code UK "SYS-BANK, SYS-CLEARING, WALLET-n"
+        varchar name
+        varchar type "ASSET or LIABILITY"
+        bigint owner_id FK,UK "null for system accounts"
+        numeric balance "CHECK >= 0"
+        varchar currency "INR"
+        timestamptz created_at
+        bigint version
+    }
+    DEPOSITS {
+        bigserial id PK
+        varchar reference UK "DEP-100001..."
+        bigint account_id FK
+        numeric amount "CHECK > 0"
+        varchar note
+        varchar idempotency_key "UK with created_by"
+        bigint created_by FK
+        timestamptz created_at
+    }
+    PAYMENTS {
+        bigserial id PK
+        varchar reference UK "PAY-100001..."
+        bigint user_id FK
+        varchar idempotency_key "UK with user_id"
+        varchar payee_name
+        varchar payee_account
+        numeric amount "CHECK > 0"
+        varchar currency
+        varchar description
+        varchar status "PROCESSING SETTLED CANCELLED FAILED"
+        varchar failure_reason
+        numeric settled_amount
+        timestamptz settled_at
+        timestamptz created_at
+        timestamptz updated_at
+        bigint version
+    }
+    JOURNAL_ENTRIES {
+        bigserial id PK
+        varchar entry_type "DEPOSIT PAYMENT PAYMENT_REVERSAL SETTLEMENT"
+        bigint source_id "UK with entry_type"
+        varchar source_reference
+        varchar description
+        bigint created_by FK
+        timestamptz created_at
+    }
+    JOURNAL_LINES {
+        bigserial id PK
+        bigint entry_id FK
+        bigint account_id FK
+        varchar direction "DEBIT or CREDIT"
+        numeric amount "CHECK > 0"
+        numeric balance_after "CHECK >= 0"
+        timestamptz created_at
+    }
+    RECONCILIATION_RUNS {
+        bigserial id PK
+        varchar file_name
+        varchar file_hash "SHA-256"
+        bigint reprocess_of FK
+        bigint uploaded_by FK
+        integer total_rows
+        integer matched
+        integer already_settled
+        integer mismatched
+        integer not_found
+        integer duplicates
+        integer invalid
+        integer invalid_state
+        integer missing_in_file
+        timestamptz created_at
+    }
+    RECONCILIATION_RECORDS {
+        bigserial id PK
+        bigint run_id FK
+        integer line_number
+        varchar reference
+        numeric reported_amount
+        numeric expected_amount
+        bigint payment_id FK
+        varchar outcome "8 outcomes"
+        varchar message
+        varchar review_status "NOT_REQUIRED OPEN RESOLVED"
+        varchar review_note
+        bigint reviewed_by FK
+        timestamptz reviewed_at
+        timestamptz created_at
+    }
+    OUTBOX_EVENTS {
+        varchar event_id PK "reference:type"
+        varchar event_type
+        text payload "JSON"
+        integer attempts
+        boolean sent
+        timestamptz due
+        timestamptz created_at
+    }

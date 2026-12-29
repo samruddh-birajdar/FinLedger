@@ -109,7 +109,7 @@ This document records the state of the repository **before** the completion work
 
 ### 7.2 Verification actually performed
 
-* `mvn test`: **51 tests, 0 failures, 0 errors** on PostgreSQL 16 (Testcontainers).
+* `mvn test`: **51 tests, 0 failures, 0 errors** on PostgreSQL 16 (Testcontainers), 27 Dec 2026. After `DATABASE_URL` support was added, the suite has **56 tests**; it last passed in full on 29 Dec 2026.
 * `mvn verify`: additionally ran `OutboxRelayIT` with Kafka and Redis containers. **1 test passed.**
 * `npx ng build` (production): succeeds without warnings.
 * `docker compose up --build`: PostgreSQL 16 and the app started. Flyway applied V1, and the initial admin was created from environment variables.
@@ -145,4 +145,16 @@ No performance benchmarks were run for this version, so none are claimed.
 * Sessions are kept in memory: restarting the app signs everyone out, and only one instance can run. Spring Session JDBC would fix this.
 * There is no email verification or password reset.
 * Settlement files are processed synchronously, up to 10,000 rows.
-* The Render/Vercel deployment needs the new PostgreSQL database from `render.yaml`, plus `FINLEDGER_ADMIN_EMAIL`/`FINLEDGER_ADMIN_PASSWORD` set in the Render dashboard.
+* Deployment (done on 28 Dec 2026): Render web service with a free Render PostgreSQL 16 database (`DATABASE_URL`), and the Vercel frontend deployed automatically from GitHub. The free database expires on 27 Jan 2027 unless upgraded, and the free web service sleeps when idle.
+
+### 7.5 Academic documentation package (29 Dec 2026)
+
+The `documentation/` folder contains:
+* rendered DFD (levels 0–2), ER, use case, class, sequence, activity, state and architecture diagrams, each with its Mermaid source;
+* the database design and data dictionary;
+* a 75-case test document with evidence for each result;
+* the screenshot checklist;
+* the viva guide and the demonstration script.
+
+`PROJECT_REPORT.md` was reorganised into the 27 sections of an SPPU project report.
+

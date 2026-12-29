@@ -1,0 +1,31 @@
+%% System architecture and deployment.
+flowchart TB
+    subgraph Client["Client tier - browser"]
+        SPA["Angular 20 SPA<br/>pages/ (HTML templates), core/ (Api, Auth, guards), styles.css"]
+    end
+    subgraph Web["Application tier - Spring Boot 3.5 (Java 21)"]
+        F["Security filter chain<br/>CSRF - session - SessionUserFilter - URL rules"]
+        CTRL["REST controllers<br/>Auth, User, Ledger, Payment, Reconciliation, Report"]
+        SVC["Transactional services<br/>AuthService, UserService, LedgerService, DepositService,<br/>PaymentService, ReconciliationService, ReportService"]
+        REPO["Spring Data JPA repositories (Hibernate 6)"]
+        EH["GlobalExceptionHandler<br/>uniform error JSON"]
+        RELAY["OutboxRelay (optional,<br/>events.enabled=true)"]
+    end
+    subgraph Data["Data tier"]
+        PG[("PostgreSQL 16<br/>Flyway V1 schema, constraints,<br/>indexes, triggers")]
+    end
+    K[["Kafka topic 'payments'<br/>(optional)"]]
+
+    SPA -- "JSON over HTTPS<br/>JSESSIONID + X-XSRF-TOKEN" --> F
+    F --> CTRL --> SVC --> REPO -- "JDBC (HikariCP)" --> PG
+    CTRL -.-> EH
+    RELAY -- "reads outbox_events" --> PG
+    RELAY -.-> K
+
+    subgraph Deploy["Free-tier deployment"]
+        VER["Vercel (Hobby)<br/>static Angular build,<br/>rewrites /api/* to Render"]
+        REN["Render web service (Docker)<br/>Spring Boot jar + Angular build"]
+        RDB[("Render PostgreSQL 16 (free)")]
+    end
+    VER -- "/api/*" --> REN -- "DATABASE_URL" --> RDB
+    PG ~~~ VER

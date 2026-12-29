@@ -1,0 +1,63 @@
+%% Class diagram, part 2: service layer and dependencies (Spring @Service beans). Package com.finledger.*
+classDiagram
+    direction TB
+    class AuthService {
+        +register(RegisterRequest) User
+        +authenticate(String email, String password) User
+    }
+    class UserService {
+        +updateProfile(AppPrincipal, String) User
+        +changePassword(AppPrincipal, ChangePasswordRequest)
+        +search(String, Role, Boolean, int, int) PageResponse
+        +adminUpdate(AppPrincipal, Long, AdminUpdateUserRequest) AdminUserView
+    }
+    class LedgerService {
+        +openWallet(User owner) Account
+        +systemAccount(String code) Account
+        +walletOf(Long userId) Account
+        +lock(Collection~Long~ accountIds) Map
+        +post(EntryType, Long, String, String, Long, List~Leg~) JournalEntry
+    }
+    class DepositService {
+        +deposit(AppPrincipal, String key, DepositRequest) Result
+    }
+    class PaymentService {
+        +create(AppPrincipal, String key, CreatePaymentRequest) Result
+        +cancel(AppPrincipal, Long paymentId) Payment
+        +settle(Payment, BigDecimal, Instant, Long)
+        +detail(AppPrincipal, Long) PaymentDetail
+        +search(Filter, int, int, String, String) PageResponse
+    }
+    class SettlementCsvParser {
+        +parse(byte[] content)$ List~Row~
+    }
+    class ReconciliationService {
+        +process(AppPrincipal, String fileName, byte[] content, boolean reprocess) RunView
+        +records(Long, Outcome, ReviewStatus, int, int) PageResponse
+        +resolve(AppPrincipal, Long recordId, String note) RecordView
+    }
+    class LedgerQueryService {
+        +statement(Long, DateRange, int, int) PageResponse
+        +journal(DateRange, EntryType, int, int) PageResponse
+        +integrity() IntegrityReport
+    }
+    class ReportService {
+        +userDashboard(Long) UserDashboard
+        +adminStats() AdminStats
+        +paymentReport(Long, LocalDate, LocalDate) PaymentReport
+        +balances(LocalDate, LocalDate) BalanceReport
+        +reconciliationReport(LocalDate, LocalDate) ReconciliationReport
+    }
+    class EventRecorder {
+        +record(String type, String reference, Map data)
+    }
+
+    AuthService ..> LedgerService : openWallet
+    DepositService ..> LedgerService : post DEPOSIT
+    PaymentService ..> LedgerService : lock, post
+    PaymentService ..> EventRecorder
+    DepositService ..> EventRecorder
+    ReconciliationService ..> SettlementCsvParser
+    ReconciliationService ..> PaymentService : settle
+    ReconciliationService ..> LedgerService : lock
+    ReportService ..> PaymentService

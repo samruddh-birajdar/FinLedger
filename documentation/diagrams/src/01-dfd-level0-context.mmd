@@ -1,0 +1,12 @@
+%% DFD Level 0 (context diagram). Rectangle = external entity, circle = process.
+flowchart LR
+    CUS["Customer (USER)"]
+    ADM["Administrator (ADMIN)"]
+    BANK["Bank (settlement report provider)"]
+    SYS(("0.0<br/>FinLedger<br/>System"))
+
+    CUS -- "registration details, credentials,<br/>payment requests + Idempotency-Key,<br/>cancellation requests, report date range" --> SYS
+    SYS -- "session, wallet balance, statement,<br/>payment status, dashboard, CSV exports" --> CUS
+    ADM -- "credentials, deposits, user changes,<br/>settlement CSV, reprocess flag,<br/>resolution notes, report date range" --> SYS
+    SYS -- "admin statistics, general ledger,<br/>integrity report, reconciliation runs<br/>and exceptions, reports, CSV exports" --> ADM
+    BANK -. "settlement file (CSV)<br/>reference, amount, settlement_date<br/>(uploaded by the administrator)" .-> ADM

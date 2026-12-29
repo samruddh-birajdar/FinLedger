@@ -1,0 +1,63 @@
+%% Use case diagram. Visitor and Customer on the left, Administrator on the right,
+%% use cases (stadium shapes) inside the FinLedger system boundary.
+flowchart LR
+    V["Visitor"]
+    C["Customer<br/>(role USER)"]
+
+    subgraph FL["FinLedger system boundary"]
+        direction TB
+        subgraph CU["Customer use cases"]
+            direction TB
+            UC1(["Register"])
+            UC4(["View dashboard"])
+            UC5(["View wallet statement"])
+            UC6(["Create payment"])
+        end
+        subgraph SH["Shared use cases"]
+            direction TB
+            UC2(["Sign in / Sign out"])
+            UC3(["View and edit profile,<br/>change password"])
+            UC7(["Cancel payment"])
+            UC8(["Search and view payments"])
+            UC9(["View reports, export CSV"])
+        end
+        subgraph AU["Administrator use cases"]
+            direction TB
+            UC10(["Manage users<br/>(enable, role, unlock)"])
+            UC11(["Record deposit"])
+            UC12(["View general ledger,<br/>check integrity"])
+            UC13(["Upload settlement CSV<br/>(optionally reprocess)"])
+            UC14(["Resolve reconciliation<br/>exception"])
+            UC15(["View admin statistics"])
+        end
+        INC(["Post journal entry"])
+    end
+
+    A["Administrator<br/>(role ADMIN)"]
+
+    V --- UC1
+    V --- UC2
+    C --- UC2
+    C --- UC3
+    C --- UC4
+    C --- UC5
+    C --- UC6
+    C --- UC7
+    C --- UC8
+    C --- UC9
+    UC2 --- A
+    UC3 --- A
+    UC7 --- A
+    UC8 --- A
+    UC9 --- A
+    UC10 --- A
+    UC11 --- A
+    UC12 --- A
+    UC13 --- A
+    UC14 --- A
+    UC15 --- A
+
+    UC6 -. "&laquo;include&raquo;" .-> INC
+    UC7 -. "&laquo;include&raquo;" .-> INC
+    UC11 -. "&laquo;include&raquo;" .-> INC
+    UC13 -. "&laquo;include&raquo;" .-> INC

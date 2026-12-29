@@ -1,0 +1,56 @@
+%% Sequence diagram: settlement CSV reconciliation (POST /api/admin/reconciliation/runs).
+sequenceDiagram
+    autonumber
+    actor A as Administrator
+    participant UI as Angular ReconciliationPage
+    participant RC as ReconciliationController
+    participant RS as ReconciliationService
+    participant P as SettlementCsvParser
+    participant LS as LedgerService
+    participant PS as PaymentService
+    participant DB as PostgreSQL
+
+    A->>UI: Choose settlement CSV, click Reconcile
+    UI->>RC: POST multipart (file, reprocess)
+    RC->>RC: Require ROLE_ADMIN, name ends with .csv, size <= 1 MB
+    RC->>RS: process(admin, fileName, bytes, reprocess)
+    Note over RS,DB: @Transactional - the whole file in one transaction
+    RS->>RS: SHA-256 of the file content
+    RS->>DB: find latest run with same file_hash
+    alt same file and reprocess = false
+        RS-->>RC: ApiException 409 DUPLICATE_FILE
+        RC-->>UI: 409 with details.runId
+    else new file or reprocess = true
+        RS->>P: parse(bytes)
+        P-->>RS: rows (file-level errors -> 400, no run saved)
+        RS->>LS: lock([clearingId, bankId])
+        RS->>DB: INSERT reconciliation_runs
+        loop each row
+            alt invalid row / duplicate reference
+                RS->>RS: INVALID_ROW / DUPLICATE_IN_FILE
+            else
+                RS->>DB: SELECT payment by reference FOR UPDATE
+                alt not found
+                    RS->>RS: NOT_FOUND
+                else PROCESSING and amount equal
+                    RS->>PS: settle(payment, amount, settledAt, adminId)
+                    PS->>LS: post(SETTLEMENT, Dr clearing, Cr bank)
+                    LS->>DB: INSERT entry + lines, UPDATE balances
+                    RS->>RS: MATCHED
+                else PROCESSING and amount differs
+                    RS->>RS: AMOUNT_MISMATCH (review OPEN)
+                else SETTLED with same amount
+                    RS->>RS: ALREADY_SETTLED (nothing posted)
+                else CANCELLED, FAILED or settled at other amount
+                    RS->>RS: INVALID_STATE (review OPEN)
+                end
+            end
+        end
+        RS->>DB: PROCESSING payments created before run, not in file
+        RS->>RS: MISSING_IN_FILE records
+        RS->>DB: UPDATE run counters, INSERT reconciliation_records
+        DB->>DB: COMMIT
+        RS-->>RC: RunView (counters)
+        RC-->>UI: 201 Created
+    end
+    UI-->>A: Open run page with outcome counters and records

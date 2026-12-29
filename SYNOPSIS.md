@@ -125,6 +125,8 @@ Relationships:
 * A journal entry has two or more lines.
 * A run has many records, and a record optionally references a payment.
 
+Full diagrams based on the implemented schema, the ER diagram and the DFDs, are in `documentation/diagrams/` (see `documentation/diagrams/README.md`).
+
 ## 9. Expected outcomes
 
 * A working web application, running on PostgreSQL, that demonstrates:

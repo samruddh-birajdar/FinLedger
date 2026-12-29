@@ -1,0 +1,37 @@
+%% Activity diagram: payment processing (create and cancel), as implemented in PaymentService.
+flowchart TB
+    S((" ")) --> A1["Customer opens New payment<br/>(UI generates Idempotency-Key)"]
+    A1 --> A2["Enter payee name, payee account,<br/>amount, description"]
+    A2 --> D1{"Browser validation<br/>passes?"}
+    D1 -- No --> A2
+    D1 -- Yes --> A3["POST /api/payments"]
+    A3 --> D2{"Server validation, CSRF<br/>and session valid?"}
+    D2 -- No --> E1["400 / 401 / 403 shown<br/>next to the form"] --> A2
+    D2 -- Yes --> A4["BEGIN transaction;<br/>lock wallet and SYS-CLEARING"]
+    A4 --> D3{"Payment exists for<br/>(user, key)?"}
+    D3 -- "Yes, same details" --> R1["Return existing payment<br/>(Idempotent-Replayed: true)"]
+    D3 -- "Yes, different details" --> R2["409 IDEMPOTENCY_CONFLICT;<br/>roll back"]
+    D3 -- No --> A5["Take next PAY- reference"]
+    A5 --> D4{"Wallet balance<br/>>= amount?"}
+    D4 -- No --> A6["Save payment as FAILED<br/>'Insufficient funds'; outbox event"] --> R3["COMMIT; 422 to browser"]
+    D4 -- Yes --> A7["Save payment as PROCESSING"]
+    A7 --> A8["Post PAYMENT entry:<br/>Dr WALLET, Cr SYS-CLEARING"]
+    A8 --> A9["Record PAYMENT_CREATED<br/>in outbox"]
+    A9 --> D5{"COMMIT: entry<br/>balanced?"}
+    D5 -- No --> R4["Roll back everything;<br/>500 generic error"]
+    D5 -- Yes --> R5["201 Created; show PAY reference<br/>with status Processing"]
+    R5 --> D6{"Customer cancels<br/>before settlement?"}
+    D6 -- No --> W["Payment waits for the<br/>bank settlement file"]
+    D6 -- Yes --> A10["Lock accounts and payment row"]
+    A10 --> D7{"Status still<br/>PROCESSING?"}
+    D7 -- No --> R6["409 INVALID_PAYMENT_STATE"]
+    D7 -- Yes --> A11["Status CANCELLED; post PAYMENT_REVERSAL:<br/>Dr SYS-CLEARING, Cr WALLET; COMMIT"]
+    R1 --> F((" "))
+    R2 --> F
+    R3 --> F
+    R4 --> F
+    W --> F
+    R6 --> F
+    A11 --> F
+    style S fill:#000,stroke:#000
+    style F fill:#000,stroke:#000,stroke-width:4px

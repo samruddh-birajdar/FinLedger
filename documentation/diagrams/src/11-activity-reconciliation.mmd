@@ -1,0 +1,37 @@
+%% Activity diagram: settlement file reconciliation and exception review.
+flowchart TB
+    S((" ")) --> A1["Admin chooses settlement CSV<br/>and clicks Reconcile"]
+    A1 --> D0{"File name ends<br/>with .csv and <= 1 MB?"}
+    D0 -- No --> E0["400 INVALID_FILE"] --> F((" "))
+    D0 -- Yes --> A2["Compute SHA-256 of content"]
+    A2 --> D1{"Same hash processed<br/>before?"}
+    D1 -- "Yes, reprocess not chosen" --> E1["409 DUPLICATE_FILE;<br/>UI offers 'Reprocess this file'"]
+    E1 --> D1R{"Admin chooses<br/>reprocess?"}
+    D1R -- No --> F
+    D1R -- Yes --> A3
+    D1 -- "No (or reprocess)" --> A3["Parse CSV: UTF-8, header<br/>reference,amount[,settlement_date], <= 10,000 rows"]
+    A3 --> D2{"File-level<br/>error?"}
+    D2 -- Yes --> E2["400 (EMPTY_FILE, INVALID_HEADER,<br/>INVALID_ENCODING, TOO_MANY_ROWS, NO_ROWS);<br/>nothing saved"] --> F
+    D2 -- No --> A4["BEGIN; lock SYS-CLEARING and SYS-BANK;<br/>create run"]
+    A4 --> L{"Next row?"}
+    L -- Yes --> D3{"Row valid?"}
+    D3 -- No --> O1["INVALID_ROW (OPEN)"] --> L
+    D3 -- Yes --> D4{"Reference already<br/>seen in file?"}
+    D4 -- Yes --> O2["DUPLICATE_IN_FILE (OPEN)"] --> L
+    D4 -- No --> D5{"Payment exists?<br/>(locked FOR UPDATE)"}
+    D5 -- No --> O3["NOT_FOUND (OPEN)"] --> L
+    D5 -- Yes --> D6{"Payment status"}
+    D6 -- "PROCESSING, same amount" --> O4["Settle: Dr SYS-CLEARING, Cr SYS-BANK;<br/>MATCHED (NOT_REQUIRED)"] --> L
+    D6 -- "PROCESSING, different amount" --> O5["AMOUNT_MISMATCH (OPEN)"] --> L
+    D6 -- "SETTLED, same amount" --> O6["ALREADY_SETTLED (NOT_REQUIRED);<br/>no posting"] --> L
+    D6 -- "SETTLED other amount,<br/>CANCELLED, FAILED" --> O7["INVALID_STATE (OPEN)"] --> L
+    L -- No --> A5["PROCESSING payments created before<br/>the run and absent from file:<br/>MISSING_IN_FILE (OPEN)"]
+    A5 --> A6["Save counters and records; COMMIT"]
+    A6 --> A7["Show run page: outcome counters<br/>and records"]
+    A7 --> D7{"Open exceptions<br/>to review?"}
+    D7 -- No --> F
+    D7 -- Yes --> A8["Admin investigates and enters<br/>resolution note (3-500 chars)"]
+    A8 --> A9["Record RESOLVED with reviewer and time"]
+    A9 --> D7
+    style S fill:#000,stroke:#000
+    style F fill:#000,stroke:#000,stroke-width:4px

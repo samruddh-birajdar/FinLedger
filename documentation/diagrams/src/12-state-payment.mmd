@@ -1,0 +1,9 @@
+%% State diagram: payment lifecycle (PaymentStatus).
+stateDiagram-v2
+    [*] --> PROCESSING: create, balance sufficient<br/>Dr WALLET / Cr SYS-CLEARING
+    [*] --> FAILED: create, insufficient funds<br/>(no posting)
+    PROCESSING --> SETTLED: settlement row matches amount<br/>Dr SYS-CLEARING / Cr SYS-BANK
+    PROCESSING --> CANCELLED: cancel by owner or admin<br/>Dr SYS-CLEARING / Cr WALLET
+    SETTLED --> [*]
+    CANCELLED --> [*]
+    FAILED --> [*]

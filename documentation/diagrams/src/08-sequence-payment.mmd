@@ -1,0 +1,44 @@
+%% Sequence diagram: create payment (POST /api/payments).
+sequenceDiagram
+    autonumber
+    actor C as Customer
+    participant UI as Angular PaymentsPage
+    participant SEC as Spring Security filters
+    participant PC as PaymentController
+    participant PS as PaymentService
+    participant LS as LedgerService
+    participant ER as EventRecorder
+    participant DB as PostgreSQL
+
+    C->>UI: Fill payee, account, amount, then click Pay
+    UI->>SEC: POST /api/payments (JSESSIONID, X-XSRF-TOKEN, Idempotency-Key)
+    SEC->>SEC: Check CSRF token, session, user still enabled
+    SEC->>PC: Authenticated AppPrincipal
+    PC->>PC: Validate body (Bean Validation) and key format
+    PC->>PS: create(principal, key, request)
+    Note over PS,DB: @Transactional - one database transaction
+    PS->>LS: lock([walletId, clearingId])
+    LS->>DB: SELECT ... FOR UPDATE (ascending id)
+    PS->>DB: find payment by (user_id, idempotency_key)
+    alt key already used, same details
+        PS-->>PC: Result(payment, replayed = true)
+        PC-->>UI: 200 OK, Idempotent-Replayed: true (422 if the original payment FAILED)
+    else key already used, different details
+        PS-->>PC: ApiException 409 IDEMPOTENCY_CONFLICT
+        PC-->>UI: 409 Conflict
+    else wallet balance < amount
+        PS->>DB: INSERT payment (status FAILED)
+        PS->>ER: record PAYMENT_FAILED
+        ER->>DB: INSERT outbox_events
+        PC-->>UI: 422 with FAILED payment
+    else enough balance
+        PS->>DB: INSERT payment (status PROCESSING)
+        PS->>LS: post(PAYMENT, Dr wallet, Cr clearing)
+        LS->>DB: INSERT journal_entries + 2 journal_lines, UPDATE balances
+        PS->>ER: record PAYMENT_CREATED
+        ER->>DB: INSERT outbox_events
+        DB->>DB: COMMIT - deferred trigger checks debits = credits
+        PS-->>PC: Result(payment, replayed = false)
+        PC-->>UI: 201 Created
+    end
+    UI-->>C: Show reference (PAY-1000nn) and status

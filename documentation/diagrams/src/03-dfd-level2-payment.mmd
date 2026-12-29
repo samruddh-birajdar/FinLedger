@@ -1,0 +1,42 @@
+%% DFD Level 2 for process 3.0 Process payments (PaymentService.create / cancel).
+flowchart TB
+    CUS["Customer"]
+    D1[("D1 users")]
+    D2[("D2 accounts")]
+    D3[("D3 journal_entries +<br/>journal_lines")]
+    D4[("D4 payments")]
+    D7[("D7 outbox_events")]
+
+    P31(("3.1<br/>Validate request<br/>and Idempotency-Key"))
+    P32(("3.2<br/>Lock wallet and<br/>clearing accounts"))
+    P33(("3.3<br/>Check for an<br/>earlier request"))
+    P34(("3.4<br/>Check<br/>balance"))
+    P35(("3.5<br/>Store FAILED<br/>payment"))
+    P36(("3.6<br/>Store PROCESSING<br/>payment and post"))
+    P37(("3.7<br/>Cancel and<br/>reverse"))
+
+    CUS -- "payee name, payee account,<br/>amount, description, key" --> P31
+    P31 -- "400 field errors" --> CUS
+    D1 -- "session principal" --> P31
+    P31 -- "valid request" --> P32
+    P32 <-- "SELECT ... FOR UPDATE<br/>(ascending id)" --> D2
+    P32 --> P33
+    P33 <-- "find by (user_id, idempotency_key)" --> D4
+    P33 -- "same details: 200 replay<br/>different details: 409" --> CUS
+    P33 -- "new request" --> P34
+    P34 -- "balance < amount" --> P35
+    P35 -- "status FAILED" --> D4
+    P35 -- "PAYMENT_FAILED" --> D7
+    P35 -- "422 Insufficient funds" --> CUS
+    P34 -- "balance >= amount" --> P36
+    P36 -- "status PROCESSING" --> D4
+    P36 -- "Dr WALLET, Cr SYS-CLEARING" --> D3
+    P36 -- "new balances" --> D2
+    P36 -- "PAYMENT_CREATED" --> D7
+    P36 -- "201 Created" --> CUS
+
+    CUS -- "cancel payment id" --> P37
+    P37 <-- "lock payment row,<br/>status PROCESSING -> CANCELLED" --> D4
+    P37 -- "Dr SYS-CLEARING, Cr WALLET" --> D3
+    P37 -- "PAYMENT_CANCELLED" --> D7
+    P37 -- "200 / 409 INVALID_PAYMENT_STATE" --> CUS

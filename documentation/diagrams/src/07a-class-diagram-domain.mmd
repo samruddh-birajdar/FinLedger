@@ -1,0 +1,97 @@
+%% Class diagram, part 1: domain model (JPA entities, getters omitted). Package com.finledger.*
+classDiagram
+    direction TB
+    class User {
+        -Long id
+        -String email
+        -String fullName
+        -String passwordHash
+        -Role role
+        -boolean enabled
+        -int failedLoginAttempts
+        -Instant lockedUntil
+        +isLocked(Instant now) boolean
+        +recordFailedLogin(Instant now)
+        +recordSuccessfulLogin()
+        +unlock()
+        +changeRole(Role role)
+        +setEnabled(boolean enabled)
+    }
+    class Account {
+        -Long id
+        -String code
+        -AccountType type
+        -Long ownerId
+        -BigDecimal balance
+        +isWallet() boolean
+        ~effectOf(Direction, BigDecimal) BigDecimal
+        ~apply(Direction, BigDecimal) BigDecimal
+    }
+    class JournalEntry {
+        -Long id
+        -EntryType entryType
+        -Long sourceId
+        -String sourceReference
+        -String description
+        -Long createdBy
+    }
+    class JournalLine {
+        -Long id
+        -Long accountId
+        -Direction direction
+        -BigDecimal amount
+        -BigDecimal balanceAfter
+    }
+    class Deposit {
+        -Long id
+        -String reference
+        -Long accountId
+        -BigDecimal amount
+        -String idempotencyKey
+        -Long createdBy
+    }
+    class Payment {
+        -Long id
+        -String reference
+        -Long userId
+        -String idempotencyKey
+        -String payeeName
+        -String payeeAccount
+        -BigDecimal amount
+        -PaymentStatus status
+        -BigDecimal settledAmount
+        -Instant settledAt
+        ~fail(String reason)
+        ~cancel()
+        ~settle(BigDecimal, Instant)
+    }
+    class ReconciliationRun {
+        -Long id
+        -String fileName
+        -String fileHash
+        -Long reprocessOf
+        -Long uploadedBy
+        -int totalRows
+        -int matched
+        ~count(Map~Outcome,Integer~, int)
+    }
+    class ReconciliationRecord {
+        -Long id
+        -Integer lineNumber
+        -String reference
+        -BigDecimal reportedAmount
+        -BigDecimal expectedAmount
+        -Long paymentId
+        -Outcome outcome
+        -ReviewStatus reviewStatus
+        ~resolve(Long adminId, String note)
+    }
+
+    User "1" -- "0..1" Account : owns wallet
+    User "1" -- "*" Payment : makes
+    JournalEntry "1" *-- "2..*" JournalLine : lines
+    JournalLine "*" --> "1" Account
+    ReconciliationRun "1" *-- "*" ReconciliationRecord
+    ReconciliationRecord "*" --> "0..1" Payment
+    Deposit "*" --> "1" Account
+
